@@ -1,0 +1,64 @@
+name: Serein con audio mejorado (Windows)
+
+# Compila Serein para Windows con la ganancia automatica corregida:
+#  - no se reinicia cada vez que pulsas la tecla de hablar
+#  - empieza en +15 dB y llega a +50 dB (antes 0 y +20)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit o etiqueta de Serein
+        default: 8b9d98a3c4f44a46b9587cd8bc18542f7d07c16e
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - name: Conservar los saltos de linea
+        run: git config --global core.autocrlf false
+      - name: Descargar Serein
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: ViceVerse-cz/Serein
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Aplicar el cambio de audio
+        shell: python
+        run: |
+          import pathlib, re
+          path = pathlib.Path("crates/discord-voice/src/audio/echo.rs")
+          text = path.read_text(encoding="utf-8")
+          changes = [
+              (r"max_gain_db: 20\.0,", "max_gain_db: 50.0,"),
+              (r"initial_gain_db: 0\.0,", "initial_gain_db: 15.0,"),
+              (r"[ \t]*if let Some\(gain\) = &mut self\.gain \{\s*"
+               r"gain\.initialize\(config, config, config, config\);\s*\}\r?\n", ""),
+          ]
+          for pattern, new in changes:
+              text, count = re.subn(pattern, new, text)
+              if count != 1:
+                  raise SystemExit(f"El codigo de Serein ha cambiado, no encuentro: {pattern}")
+          path.write_text(text, encoding="utf-8", newline="")
+          print("Cambio aplicado")
+      - name: Instalar Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+      - name: Instalar NSIS
+        run: choco install nsis --no-progress -y
+      - name: Compilar y crear el instalador
+        shell: bash
+        run: cargo xtask package
+      - name: Guardar el instalador
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: Serein-audio-instalador
+          path: dist-installer/*-setup.exe
+          if-no-files-found: error
+          retention-days: 14
