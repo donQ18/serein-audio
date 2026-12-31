@@ -1,0 +1,2985 @@
+name: Yapfast modificado (Windows)
+
+# Compila Yapfast para Windows con estos cambios:
+#  1. @everyone, @here y roles no suenan en canales silenciados (tu mencion directa si)
+#  2. El icono elegido en Ajustes sale en la barra de tareas, con el numero rojo encima
+#  3. Quien comparte pantalla sale primero en la sala, y luego por orden alfabetico
+#  4. Pantalla completa sin barras negras con la ventana maximizada
+#  5. Supresion de ruido "WebRTC", como la de Serein
+#  6. Estilo mas parecido a Discord y textos que faltaban en espanol
+#  7. El stream que ves ya no se queda en negro al ocultarlo y volver
+#  8. En cuadricula, los streams y camaras llenan todo el espacio
+#  9. Los sonidos de la app suenan mas fuertes al subir de 100%, sin distorsion
+# 10. Aviso grande cuando un archivo elegido pesa demasiado
+#
+# Yapfast es GPL-3.0: si pasas el instalador a alguien, pasale tambien este archivo.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit o etiqueta de Yapfast
+        default: 98f12cab8900c511b83dca69e79a438a44d301a8
+        required: true
+      version:
+        description: Version que mostrara el programa
+        default: 0.6.0-nightly.20261230.35.3
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  compilar:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 240
+    steps:
+      - name: Liberar espacio en disco
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Descargar Yapfast
+        uses: actions/checkout@v7
+        with:
+          repository: yapfast/yapfast
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Aplicar los cambios
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/yapfast.patch" <<'FIN_DEL_PARCHE'
+          diff --git a/Cargo.toml b/Cargo.toml
+          index 66bf623c7..578df4323 100644
+          --- a/Cargo.toml
+          +++ b/Cargo.toml
+          @@ -128,7 +128,7 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphic
+           # Keybinds' hook names keys as the window's winit does.
+           winit = { version = "0.30.13", default-features = false, optional = true }
+           # Toasts, through WinRT, in the version yapfast-core already builds.
+          -windows = { version = "0.62", features = ["Data_Xml_Dom", "UI_Notifications"], optional = true }
+          +windows = { version = "0.62", features = ["Data_Xml_Dom", "UI_Notifications", "Win32_Foundation", "Win32_Storage_EnhancedStorage", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_UI_Shell_PropertiesSystem"], optional = true }
+           
+           [dev-dependencies]
+           yapfast-core = { path = "crates/yapfast-core", default-features = false, features = ["test-fixtures"] }
+          diff --git a/assets/translations/es/LC_MESSAGES/yapfast-ui.po b/assets/translations/es/LC_MESSAGES/yapfast-ui.po
+          index 6af77e887..b918dd6e8 100644
+          --- a/assets/translations/es/LC_MESSAGES/yapfast-ui.po
+          +++ b/assets/translations/es/LC_MESSAGES/yapfast-ui.po
+          @@ -95,7 +95,7 @@ msgid_plural " {n} colours in the file aren't colours, so it uses the base theme
+           msgstr[0] " Se ha usado el tema base para este número de colores no válidos: {n}."
+           msgstr[1] " Se ha usado el tema base para este número de colores no válidos: {n}."
+           
+          -#: crates/yapfast-iced/src/message/mod.rs
+          +#: crates/yapfast-iced/src/markdown.rs crates/yapfast-iced/src/message/mod.rs
+           msgid "(edited)"
+           msgstr "(editado)"
+           
+          @@ -337,7 +337,7 @@ msgstr "un mensaje"
+           
+           #: crates/yapfast-iced/src/settings/pages/sounds.rs
+           msgid "A message in the conversation you're reading"
+          -msgstr ""
+          +msgstr "Un mensaje en la conversación que estás leyendo"
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "A name, avatar, banner and bio for one server."
+          @@ -353,7 +353,7 @@ msgstr "El apodo puede tener hasta {} caracteres."
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "A quiet one for each new message there. Off, only other conversations make a sound."
+          -msgstr ""
+          +msgstr "Un sonido suave por cada mensaje nuevo en ella. Desactivado, solo suenan las demás conversaciones."
+           
+           #: crates/yapfast-core/src/application/server_settings/mod.rs
+           msgid "A role icon can't be animated."
+          @@ -539,6 +539,10 @@ msgstr "Añadir miembros"
+           msgid "Add members"
+           msgstr "Añadir miembros"
+           
+          +#: crates/yapfast-iced/src/person_menu.rs crates/yapfast-iced/src/place_menus.rs
+          +msgid "Add nickname"
+          +msgstr "Añadir apodo"
+          +
+           #: crates/yapfast-iced/src/place_menus.rs
+           msgid "Add note"
+           msgstr "Añadir nota"
+          @@ -1309,7 +1313,7 @@ msgstr "Tema aplicado"
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "Applies to this account on this device. Turning it off stops new reports and leaves past activity on Discord."
+          -msgstr ""
+          +msgstr "Se aplica a esta cuenta en este dispositivo. Al desactivarlo no se envía actividad nueva; la anterior se queda en Discord."
+           
+           #: crates/yapfast-iced/src/profile/name_style.rs
+           msgid "Apply"
+          @@ -1513,11 +1517,11 @@ msgstr "Antes de que la llamada se conecte, envía paquetes pequeños al servido
+           
+           #: crates/yapfast-iced/src/settings/pages/plugins/hook_order.rs
+           msgid "Before editing a message"
+          -msgstr ""
+          +msgstr "Antes de editar un mensaje"
+           
+           #: crates/yapfast-iced/src/settings/pages/plugins/hook_order.rs
+           msgid "Before leaving a call"
+          -msgstr ""
+          +msgstr "Antes de salir de una llamada"
+           
+           #: crates/yapfast-iced/src/server_settings/people.rs
+           msgid "Before searching, we need to index this server. Give us a bit."
+          @@ -1525,27 +1529,27 @@ msgstr "Antes de buscar, tenemos que indexar este servidor. Danos un momento."
+           
+           #: crates/yapfast-iced/src/settings/pages/plugins/hook_order.rs
+           msgid "Before sending a message"
+          -msgstr ""
+          +msgstr "Antes de enviar un mensaje"
+           
+           #: crates/yapfast-iced/src/settings/pages/plugins/hook_order.rs
+           msgid "Before sharing your activity"
+          -msgstr ""
+          +msgstr "Antes de compartir tu actividad"
+           
+           #: crates/yapfast-iced/src/settings/pages/plugins/hook_order.rs
+           msgid "Before showing a notification"
+          -msgstr ""
+          +msgstr "Antes de mostrar una notificación"
+           
+           #: crates/yapfast-iced/src/settings/pages/plugins/hook_order.rs
+           msgid "Before showing a plugin notification"
+          -msgstr ""
+          +msgstr "Antes de mostrar la notificación de un complemento"
+           
+           #: crates/yapfast-iced/src/settings/pages/plugins/hook_order.rs
+           msgid "Before showing that you're typing"
+          -msgstr ""
+          +msgstr "Antes de mostrar que estás escribiendo"
+           
+           #: crates/yapfast-iced/src/settings/pages/plugins/hook_order.rs
+           msgid "Before uploading a file"
+          -msgstr ""
+          +msgstr "Antes de subir un archivo"
+           
+           #: crates/yapfast-iced/src/onboarding.rs
+           msgid "Before you can talk here..."
+          @@ -1763,6 +1767,10 @@ msgstr "Cambiar el estilo del nombre de visualización"
+           msgid "Change friend nickname"
+           msgstr "Cambiar apodo de amigo"
+           
+          +#: crates/yapfast-iced/src/person_menu.rs crates/yapfast-iced/src/place_menus.rs
+          +msgid "Change local nickname"
+          +msgstr "Cambiar apodo local"
+          +
+           #: crates/yapfast-core/src/application/server_settings/audit_log.rs crates/yapfast-core/src/application/server_settings/permissions.rs
+           msgid "Change Nickname"
+           msgstr "Cambiar apodo"
+          @@ -2225,7 +2233,7 @@ msgstr "No se pudo verificar actualizaciones: {}"
+           
+           #: crates/yapfast-iced/src/settings/pages/sounds.rs
+           msgid "Couldn't download Discord's sounds. Check your connection and try again."
+          -msgstr ""
+          +msgstr "No se han podido descargar los sonidos de Discord. Comprueba tu conexión e inténtalo de nuevo."
+           
+           #: crates/yapfast-iced/src/timeline/view.rs
+           msgid "Couldn't load earlier messages. Retry"
+          @@ -2537,7 +2545,7 @@ msgstr "Ensordecido"
+           
+           #: crates/yapfast-iced/src/settings/pages/sounds.rs
+           msgid "Deafening"
+          -msgstr "Agudo"
+          +msgstr "Ensordecer"
+           
+           #: crates/yapfast-iced/src/settings/pages/connected_apps.rs
+           msgid "Deauthorize"
+          @@ -2555,13 +2563,17 @@ msgstr "Desautorizando..."
+           msgid "Decline"
+           msgstr "Rechazar"
+           
+          +#: crates/yapfast-iced/src/settings/catalog.rs
+          +msgid "Decode streams with the GPU"
+          +msgstr "Decodificar los directos con la GPU"
+          +
+           #: crates/yapfast-iced/src/call/popups/device.rs
+           msgid "DeepFilterNet"
+           msgstr "DeepFilterNet"
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+          -msgid "DeepFilterNet also takes out typing and other sudden noise. RNNoise uses less processing. Off sends your microphone as it is, for a quiet room. A call going on switches straight away."
+          -msgstr "DeepFilterNet también elimina el teclado y otros ruidos repentinos. RNNoise consume menos procesamiento. Apagado envía tu micrófono tal como está, para un cuarto silencioso. Una llamada en curso cambia inmediatamente."
+          +msgid "DeepFilterNet also takes out typing and other sudden noise. RNNoise uses less processing. WebRTC is the gentlest and leaves typing in. Off sends your microphone as it is, for a quiet room. A call going on switches straight away."
+          +msgstr "DeepFilterNet también quita el teclado y otros ruidos repentinos. RNNoise usa menos procesador. WebRTC es el más suave y deja pasar el teclado. Desactivado envía tu micrófono tal cual, para una habitación silenciosa. Una llamada en curso cambia al momento."
+           
+           #: crates/yapfast-iced/src/profile/editor/colour.rs crates/yapfast-iced/src/profile/name_style.rs crates/yapfast-iced/src/settings/pages/accessibility.rs crates/yapfast-iced/src/settings/pages/sounds.rs
+           msgid "Default"
+          @@ -2623,6 +2635,10 @@ msgstr "Eliminar pregunta de personalización"
+           msgid "Delete Emoji"
+           msgstr "Eliminar emoji"
+           
+          +#: crates/yapfast-iced/src/server_dialogs.rs
+          +msgid "Delete folder"
+          +msgstr "Eliminar carpeta"
+          +
+           #: crates/yapfast-core/src/application/server_settings/audit_log.rs
+           msgid "Delete Integration"
+           msgstr "Eliminar integración"
+          @@ -2833,7 +2849,7 @@ msgstr "La app de Discord envía el bitrate del canal, 64 kbps a menos que el se
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "Discord's sounds"
+          -msgstr ""
+          +msgstr "Sonidos de Discord"
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "discord:// links from other apps and shortcuts open here instead of Discord."
+          @@ -2901,7 +2917,7 @@ msgstr "Listo"
+           
+           #: crates/yapfast-iced/src/settings/pages/sounds.rs
+           msgid "Download"
+          -msgstr ""
+          +msgstr "Descargar"
+           
+           #: src/desktop.rs
+           msgid "Downloading"
+          @@ -2913,15 +2929,15 @@ msgstr "Descargando {}%"
+           
+           #: crates/yapfast-iced/src/settings/pages/sounds.rs
+           msgid "Downloading..."
+          -msgstr ""
+          +msgstr "Descargando..."
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "Downloads Discord's own sounds and makes them your sound set."
+          -msgstr ""
+          +msgstr "Descarga los sonidos de Discord y los pone como tu conjunto de sonidos."
+           
+           #: crates/yapfast-iced/src/settings/pages/plugins/hook_order.rs
+           msgid "Drag a handle or use the buttons to change which plugin runs first. Plugins always run after their dependencies."
+          -msgstr ""
+          +msgstr "Arrastra o usa los botones para cambiar qué complemento se ejecuta primero. Los complementos siempre van después de los que necesitan."
+           
+           #: crates/yapfast-iced/src/settings/font.rs
+           msgid "Draw all of Yapfast in your own font. Code and emoji keep their fonts."
+          @@ -3201,7 +3217,7 @@ msgstr "Equalizar tu voz"
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs crates/yapfast-iced/src/settings/pages/sounds.rs
+           msgid "Event volume"
+          -msgstr "Volumen del evento"
+          +msgstr "Volumen de los sonidos"
+           
+           #: crates/yapfast-iced/src/sidebar/top.rs
+           msgid "Events"
+          @@ -3431,6 +3447,18 @@ msgstr "Flauta"
+           msgid "Fold down"
+           msgstr "Colapsar"
+           
+          +#: crates/yapfast-iced/src/server_dialogs.rs
+          +msgid "FOLDER COLOR"
+          +msgstr "COLOR DE LA CARPETA"
+          +
+          +#: crates/yapfast-iced/src/server_dialogs.rs
+          +msgid "FOLDER NAME"
+          +msgstr "NOMBRE DE LA CARPETA"
+          +
+          +#: crates/yapfast-iced/src/place_menus.rs crates/yapfast-iced/src/server_dialogs.rs
+          +msgid "Folder settings"
+          +msgstr "Ajustes de la carpeta"
+          +
+           #: crates/yapfast-iced/src/forum.rs
+           msgid "Follow"
+           msgstr "Seguir"
+          @@ -4075,6 +4103,10 @@ msgstr "Volumen de sonido de la interfaz"
+           msgid "Interface sounds"
+           msgstr "Sonidos de la interfaz"
+           
+          +#: crates/yapfast-core/src/chat.rs
+          +msgid "Invalid file type"
+          +msgstr "Tipo de archivo no válido"
+          +
+           #: crates/yapfast-iced/src/message/mod.rs
+           msgid "Invalid Invite"
+           msgstr "Invitación no válida"
+          @@ -4127,6 +4159,10 @@ msgstr "Contiene lo que esté configurado en Rendimiento."
+           msgid "It takes almost no processor time and looks better at low bitrates. Off, or without one, Yapfast encodes on the processor."
+           msgstr "Consumo casi nulo de tiempo de procesador y se ve mejor en bajos bitrates. Apagado o sin uno, Yapfast codifica en el procesador."
+           
+          +#: crates/yapfast-iced/src/settings/catalog.rs
+          +msgid "It takes much less processor time. Off, or where the card can't decode a stream, Yapfast decodes on the processor. Applies to the next stream you watch."
+          +msgstr "Usa mucho menos procesador. Desactivado, o si la gráfica no puede decodificar un directo, Yapfast lo hace con el procesador. Se aplica al próximo directo que veas."
+          +
+           #: crates/yapfast-iced/src/active_now.rs
+           msgid "It's quiet for now..."
+           msgstr "Por ahora está todo tranquilo..."
+          @@ -4195,6 +4231,10 @@ msgstr "Unirse a la llamada"
+           msgid "Join thread"
+           msgstr "Unirse al hilo"
+           
+          +#: crates/yapfast-iced/src/header.rs
+          +msgid "Join Video Call"
+          +msgstr "Unirse a la videollamada"
+          +
+           #: crates/yapfast-iced/src/profile/activity.rs
+           msgid "Join Voice"
+           msgstr "Unirse a canal de voz"
+          @@ -4481,7 +4521,7 @@ msgstr "Escuchando"
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "Lists glide as you turn the mouse wheel."
+          -msgstr ""
+          +msgstr "Las listas se deslizan al girar la rueda del ratón."
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "Lists the first eight people in your call at the sidebar's foot."
+          @@ -4631,7 +4671,7 @@ msgstr "Parece que este perfil está a medias... ¡Dile hola con un mensaje!"
+           msgid "Low"
+           msgstr "Bajo"
+           
+          -#: crates/yapfast-iced/src/profile/editor/styles.rs crates/yapfast-iced/src/settings/pages/profiles.rs
+          +#: crates/yapfast-iced/src/profile/editor/mod.rs crates/yapfast-iced/src/settings/pages/profiles.rs
+           msgid "Main Profile"
+           msgstr "Perfil principal"
+           
+          @@ -4771,6 +4811,18 @@ msgstr "Marcar {} como spoiler"
+           msgid "Marketplace"
+           msgstr "Mercado"
+           
+          +#: crates/yapfast-iced/src/forum.rs
+          +msgid "Match All"
+          +msgstr "Coincidir con todas"
+          +
+          +#: crates/yapfast-iced/src/forum.rs
+          +msgid "Match Some"
+          +msgstr "Coincidir con alguna"
+          +
+          +#: crates/yapfast-iced/src/settings/catalog.rs
+          +msgid "Match the application icon to the theme"
+          +msgstr "Usar el icono de aplicación del tema"
+          +
+           #: crates/yapfast-iced/src/signin.rs
+           msgid "MATRIX ID"
+           msgstr "ID DE MATRIX"
+          @@ -4779,6 +4831,10 @@ msgstr "ID DE MATRIX"
+           msgid "Matrix shows"
+           msgstr "Matrix muestra"
+           
+          +#: crates/yapfast-core/src/chat.rs
+          +msgid "Max file size is {} MB please."
+          +msgstr "El tamaño máximo por archivo aquí es de {} MB."
+          +
+           #: crates/yapfast-iced/src/server_dialogs.rs
+           msgid "MAX NUMBER OF USES"
+           msgstr "Número máximo de usos"
+          @@ -5103,7 +5159,7 @@ msgstr "Silenciar servidor"
+           msgid "Mute Soundboard"
+           msgstr "Silenciar panel de sonidos"
+           
+          -#: crates/yapfast-iced/src/place_menus.rs
+          +#: crates/yapfast-iced/src/call/stage/mod.rs crates/yapfast-iced/src/place_menus.rs
+           msgid "Mute Stream"
+           msgstr "Silenciar transmisión"
+           
+          @@ -5129,7 +5185,7 @@ msgstr "Silenciado. Nada que digas se envía."
+           
+           #: crates/yapfast-iced/src/settings/pages/sounds.rs
+           msgid "Muting"
+          -msgstr "Silenciar"
+          +msgstr "Silenciar el micrófono"
+           
+           #: crates/yapfast-iced/src/profile/look.rs
+           msgid "Mutual Friends"
+          @@ -5785,7 +5841,7 @@ msgstr "Solo las personas que invitas y los moderadores pueden verlo. Puedes inv
+           
+           #: crates/yapfast-iced/src/settings/pages/plugins/hook_order.rs
+           msgid "Only the first plugin ranks quick switcher results."
+          -msgstr ""
+          +msgstr "Solo el primer complemento ordena los resultados del buscador rápido."
+           
+           #: crates/yapfast-iced/src/person_menu.rs
+           msgid "Only visible to you"
+          @@ -5803,6 +5859,10 @@ msgstr "Solo tú puedes ver esto ·"
+           msgid "Only you see the nickname you give a friend. Leave it empty to remove it."
+           msgstr "Solo tú ves el apodo que le das a un amigo. Deja en blanco para quitarlo."
+           
+          +#: crates/yapfast-iced/src/person_menu.rs
+          +msgid "Only you see this nickname. Leave it empty to remove it."
+          +msgstr "Solo tú ves este apodo. Déjalo vacío para quitarlo."
+          +
+           #: crates/yapfast-iced/src/person_menu.rs
+           msgid "Only you see your note, in Discord too."
+           msgstr "Solo tú ves tu nota, también en Discord."
+          @@ -5909,7 +5969,7 @@ msgstr "Tasa de pérdida de paquetes de salida:"
+           
+           #: crates/yapfast-iced/src/settings/pages/sounds.rs
+           msgid "Outgoing call"
+          -msgstr "Llamada entrante"
+          +msgstr "Llamada saliente"
+           
+           #: crates/yapfast-iced/src/call/popups/device.rs
+           msgid "Output"
+          @@ -6083,11 +6143,11 @@ msgstr "Mensajes fijados"
+           
+           #: crates/yapfast-iced/src/playback.rs crates/yapfast-iced/src/settings/pages/sounds.rs
+           msgid "Play"
+          -msgstr "Jugar"
+          +msgstr "Reproducir"
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "Play a sound in the conversation you're reading"
+          -msgstr ""
+          +msgstr "Reproducir un sonido en la conversación que estás leyendo"
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "Play animations"
+          @@ -6371,7 +6431,7 @@ msgstr "Pregunta {0} de {1}"
+           
+           #: crates/yapfast-iced/src/settings/pages/plugins/hook_order.rs
+           msgid "Quick switcher results"
+          -msgstr ""
+          +msgstr "Resultados del buscador rápido"
+           
+           #: src/tray.rs
+           msgid "Quit"
+          @@ -6491,7 +6551,7 @@ msgstr "Movimiento reducido sigue si tu escritorio desactiva las animaciones"
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "Reduced motion turns it off, but you can turn it back on here."
+          -msgstr ""
+          +msgstr "El movimiento reducido lo desactiva, pero aquí puedes volver a activarlo."
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "Reduces animations, hover effects and other moving effects."
+          @@ -6681,7 +6741,7 @@ msgstr "Restablecer avatar"
+           msgid "Reset Banner"
+           msgstr "Restablecer cartel"
+           
+          -#: crates/yapfast-iced/src/settings/font.rs
+          +#: crates/yapfast-iced/src/forum.rs crates/yapfast-iced/src/settings/font.rs
+           msgid "Reset to default"
+           msgstr "Restablecer predeterminado"
+           
+          @@ -6799,7 +6859,7 @@ msgstr "Guardar"
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "Save activity to Discord"
+          -msgstr ""
+          +msgstr "Guardar la actividad en Discord"
+           
+           #: crates/yapfast-iced/src/image_viewer.rs
+           msgid "Save attachment"
+          @@ -7063,7 +7123,7 @@ msgstr "Enviar solicitud"
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "Send shared games and Spotify tracks and episodes to Discord for Recent Activity."
+          -msgstr ""
+          +msgstr "Envía a Discord los juegos y las canciones y episodios de Spotify que compartes, para la Actividad reciente."
+           
+           #: crates/yapfast-iced/src/friends/mod.rs
+           msgid "Send someone a friend request on Discord with their username."
+          @@ -7169,6 +7229,10 @@ msgstr "Ensordecer servidor"
+           msgid "Server Discovery"
+           msgstr "Descubrimiento de servidor"
+           
+          +#: crates/yapfast-iced/src/server_dialogs.rs
+          +msgid "Server Folder"
+          +msgstr "Carpeta de servidores"
+          +
+           #: crates/yapfast-iced/src/server_settings/profile.rs
+           msgid "SERVER INVITE BACKGROUND"
+           msgstr "Fondo de invitación al servidor"
+          @@ -7457,6 +7521,10 @@ msgstr "Panel lateral y lista de miembros"
+           msgid "Sign in"
+           msgstr "Iniciar sesión"
+           
+          +#: crates/yapfast-iced/src/signin.rs
+          +msgid "Sign in at discord.com in your browser. Open Developer Tools, choose Network and reload the page. Select a /users/@me request and copy the Authorization value from Request Headers."
+          +msgstr "Inicia sesión en discord.com en tu navegador. Abre las herramientas de desarrollo, elige Red y recarga la página. Selecciona una petición /users/@me y copia el valor Authorization de las cabeceras de la petición."
+          +
+           #: crates/yapfast-iced/src/signin.rs
+           msgid "Sign in to Yapfast"
+           msgstr "Iniciar sesión en Yapfast"
+          @@ -7511,7 +7579,7 @@ msgstr "Emojis y emociones"
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "Smooth scrolling"
+          -msgstr ""
+          +msgstr "Desplazamiento suave"
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "So you can see them from anywhere in the app."
+          @@ -7555,7 +7623,7 @@ msgstr "Alguien deja la llamada"
+           
+           #: crates/yapfast-iced/src/settings/pages/sounds.rs
+           msgid "Someone starts an Activity"
+          -msgstr ""
+          +msgstr "Alguien empieza una Actividad"
+           
+           #: crates/yapfast-iced/src/settings/pages/sounds.rs
+           msgid "Someone starts streaming"
+          @@ -7591,7 +7659,7 @@ msgstr "Nombre del sonido"
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "Sound set"
+          -msgstr "Ajuste de sonido"
+          +msgstr "Conjunto de sonidos"
+           
+           #: crates/yapfast-iced/src/server_settings/soundboard.rs
+           msgid "SOUND VOLUME"
+          @@ -7901,6 +7969,10 @@ msgstr "Cambiar canal de voz"
+           msgid "Switch voice channel?"
+           msgstr "Cambiar de canal de voz?"
+           
+          +#: crates/yapfast-iced/src/call/dm.rs
+          +msgid "Switch with your camera on?"
+          +msgstr "¿Cambiar con la cámara encendida?"
+          +
+           #: crates/yapfast-core/src/emoji.rs
+           msgid "Symbols"
+           msgstr "Símbolos"
+          @@ -7937,6 +8009,10 @@ msgstr "Idioma del sistema"
+           msgid "SYSTEM MESSAGES CHANNEL"
+           msgstr "Canal de mensajes del sistema"
+           
+          +#: crates/yapfast-iced/src/forum.rs
+          +msgid "TAG MATCHING"
+          +msgstr "COINCIDENCIA DE ETIQUETAS"
+          +
+           #: crates/yapfast-iced/src/forum.rs
+           msgid "TAGS"
+           msgstr "Etiquetas"
+          @@ -8013,6 +8089,10 @@ msgstr "Tamaño del texto en el chat"
+           msgid "Text, menus and popouts stay solid."
+           msgstr "Texto, menús y ventanas emergentes permanecen sólidos."
+           
+          +#: crates/yapfast-core/src/chat.rs
+          +msgid "That file type is not supported."
+          +msgstr "Ese tipo de archivo no se puede enviar."
+          +
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "The accounts people link, such as Steam or GitHub, on the card as on the full profile."
+           msgstr "Las cuentas que las personas enlazan, como Steam o GitHub, en la tarjeta, como en el perfil completo."
+          @@ -8091,7 +8171,7 @@ msgstr "La luz del congelamiento recorre el borroso."
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "The instrument Yapfast's sounds play on."
+          -msgstr "El instrumento cuya sonrisa reproduce Yapfast."
+          +msgstr "El instrumento con el que suenan los sonidos de Yapfast."
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "The keys you hold while you talk."
+          @@ -8169,6 +8249,10 @@ msgstr "Las imágenes detrás de las filas de los miembros en la lista de miembr
+           msgid "The recommended minimum size is 960x540 and recommended aspect ratio is 16:9."
+           msgstr "El tamaño mínimo recomendado es 960x540 y la relación de aspecto recomendada es 16:9."
+           
+          +#: src/update.rs
+          +msgid "The release list is too large to be right."
+          +msgstr "La lista de versiones es demasiado grande para ser correcta."
+          +
+           #: src/update/signature.rs
+           msgid "The release's signature doesn't check out, so nothing was installed."
+           msgstr "La firma de la versión no se verifica, por lo que nada se instaló."
+          @@ -8301,6 +8385,10 @@ msgstr "Aún no hay AppImage para esta versión."
+           msgid "There's no download for your system yet."
+           msgstr "Aún no hay descarga para tu sistema."
+           
+          +#: src/update/install.rs
+          +msgid "There's no macOS package for this version yet."
+          +msgstr "Todavía no hay paquete de macOS para esta versión."
+          +
+           #: src/update/install.rs
+           msgid "There's no Windows installer for this version yet."
+           msgstr "Aún no hay instalador para Windows para esta versión."
+          @@ -8323,7 +8411,7 @@ msgstr "Parecen bloqueadas. Los administradores del servidor las ocultaron inten
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "They come straight from Discord and take about 5 MB on this device. Sound files of your own still play in place of them while Custom sound set is on."
+          -msgstr ""
+          +msgstr "Vienen directamente de Discord y ocupan unos 5 MB en este dispositivo. Tus propios archivos de sonido siguen sonando en su lugar mientras el conjunto de sonidos personalizado esté activado."
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "They get notified of your reply. Switch it for one reply with @ On on the reply bar."
+          @@ -8585,6 +8673,10 @@ msgstr "Mañana a las {time}"
+           msgid "Too long by {}"
+           msgstr "Demasiado largo en {}"
+           
+          +#: crates/yapfast-core/src/chat.rs
+          +msgid "Too many uploads!"
+          +msgstr "¡Demasiados archivos!"
+          +
+           #: crates/yapfast-iced/src/profile/name_style.rs
+           msgid "Toon"
+           msgstr "Toon"
+          @@ -8671,11 +8763,11 @@ msgstr "Desactivarlo los devuelve a la aplicación de la que los tenían."
+           
+           #: crates/yapfast-iced/src/settings/pages/sounds.rs
+           msgid "Turning your camera off"
+          -msgstr ""
+          +msgstr "Apagar la cámara"
+           
+           #: crates/yapfast-iced/src/settings/pages/sounds.rs
+           msgid "Turning your camera on"
+          -msgstr ""
+          +msgstr "Encender la cámara"
+           
+           #: crates/yapfast-iced/src/server_settings/people.rs
+           msgid "Twitch (Integration)"
+          @@ -8727,7 +8819,7 @@ msgstr "Desactivar ensordecimiento"
+           
+           #: crates/yapfast-iced/src/settings/pages/sounds.rs
+           msgid "Undeafening"
+          -msgstr "Desactivar silencio"
+          +msgstr "Dejar de ensordecer"
+           
+           #: crates/yapfast-iced/src/composer.rs
+           msgid "Unencrypted room. Reading only in this build."
+          @@ -8815,7 +8907,7 @@ msgstr "Desactivar silencio del hilo"
+           
+           #: crates/yapfast-iced/src/settings/pages/sounds.rs
+           msgid "Unmuting"
+          -msgstr "Desactivar mute"
+          +msgstr "Activar el micrófono"
+           
+           #: crates/yapfast-iced/src/message/hover_bar.rs crates/yapfast-iced/src/place_menus.rs
+           msgid "Unpin"
+          @@ -8869,6 +8961,10 @@ msgstr "Actualizar y reiniciar"
+           msgid "Update AutoMod Rule"
+           msgstr "Actualizar regla de AutoMod"
+           
+          +#: crates/yapfast-iced/src/window_bar.rs
+          +msgid "Update available"
+          +msgstr "Actualización disponible"
+          +
+           #: crates/yapfast-iced/src/settings/updates.rs
+           msgid "Update available · {}"
+           msgstr "Actualización disponible · {}"
+          @@ -9113,6 +9209,10 @@ msgstr "Usar el icono de la aplicación en la barra de sistema"
+           msgid "Use the system title bar"
+           msgstr "Usar la barra de título del sistema"
+           
+          +#: crates/yapfast-iced/src/settings/catalog.rs
+          +msgid "Use the Yapfast icon for themes without a matching icon."
+          +msgstr "Usa el icono de Yapfast en los temas que no tienen icono propio."
+          +
+           #: crates/yapfast-core/src/application/channel_settings/permissions.rs crates/yapfast-core/src/application/server_settings/audit_log.rs crates/yapfast-core/src/application/server_settings/permissions.rs
+           msgid "Use Voice Activity"
+           msgstr "Usar Actividad de voz"
+          @@ -9389,6 +9489,10 @@ msgstr "Ver stream?"
+           msgid "Watching"
+           msgstr "Viendo"
+           
+          +#: crates/yapfast-iced/src/settings/catalog.rs
+          +msgid "Watching a stream uses the graphics card's video decoder."
+          +msgstr "Ver un directo usa el decodificador de vídeo de la tarjeta gráfica."
+          +
+           #: crates/yapfast-iced/src/call/stage/mod.rs
+           msgid "Watching: {}"
+           msgstr "Viendo: {}"
+          @@ -9467,11 +9571,11 @@ msgstr "Cuando se reproduzcan GIFs, stickers, emojis y otras imágenes en movimi
+           
+           #: crates/yapfast-iced/src/settings/pages/plugins/hook_order.rs
+           msgid "When opening a link"
+          -msgstr ""
+          +msgstr "Al abrir un enlace"
+           
+           #: crates/yapfast-iced/src/settings/pages/plugins/hook_order.rs
+           msgid "When two or more enabled plugins can handle the same action, you can change their order here."
+          -msgstr ""
+          +msgstr "Cuando dos o más complementos activados pueden encargarse de la misma acción, aquí puedes cambiar su orden."
+           
+           #: crates/yapfast-core/src/application/server_settings/permissions.rs
+           msgid "When you put a user in timeout they will not be able to send messages in chat, reply within threads, react to messages, or speak in voice or Stage channels."
+          @@ -9675,6 +9779,10 @@ msgstr[1] "Puedes añadir a {n} amigos más."
+           msgid "You can hold down shift when clicking "
+           msgstr "Puedes mantener presionado Shift al hacer clic "
+           
+          +#: crates/yapfast-core/src/chat.rs
+          +msgid "You can only upload {} files at a time!"
+          +msgstr "¡Solo puedes subir {} archivos a la vez!"
+          +
+           #: crates/yapfast-iced/src/profile/editor/card.rs
+           msgid "You can use markdown and links if you'd like."
+           msgstr "Puedes usar Markdown y los enlaces que quieras."
+          @@ -9749,7 +9857,7 @@ msgstr "Instalaste Yapfast con {}, así que actualízalo allí."
+           
+           #: crates/yapfast-iced/src/settings/pages/sounds.rs
+           msgid "You leave the call"
+          -msgstr ""
+          +msgstr "Sales de la llamada"
+           
+           #: crates/yapfast-iced/src/window_bar.rs
+           msgid "You made it through everything!"
+          @@ -9829,7 +9937,7 @@ msgstr "Estás en la vista previa"
+           
+           #: crates/yapfast-iced/src/settings/pages/sounds.rs
+           msgid "You're moved to another call"
+          -msgstr ""
+          +msgstr "Te mueven a otra llamada"
+           
+           #: crates/yapfast-iced/src/settings/updates.rs
+           msgid "You're running a build from source, so there's nothing to update."
+          @@ -9879,6 +9987,10 @@ msgstr "Tu estilo de nombre, etiqueta de servidor, efecto de perfil y decoració
+           msgid "Your display name, pronouns, avatar, banner and bio."
+           msgstr "Tu nombre de pantalla, pronombres, avatar, banner y biografía."
+           
+          +#: crates/yapfast-core/src/chat.rs
+          +msgid "Your files are too powerful"
+          +msgstr "Tus archivos son demasiado potentes"
+          +
+           #: crates/yapfast-iced/src/settings/pages/notifications.rs
+           msgid "Your Matrix notification rules decide"
+           msgstr "Tus reglas de notificaciones de Matrix deciden"
+          diff --git a/assets/translations/yapfast-ui.pot b/assets/translations/yapfast-ui.pot
+          index 1e312cd19..f883341c6 100644
+          --- a/assets/translations/yapfast-ui.pot
+          +++ b/assets/translations/yapfast-ui.pot
+          @@ -96,7 +96,7 @@ msgid_plural " {n} colours in the file aren't colours, so it uses the base theme
+           msgstr[0] ""
+           msgstr[1] ""
+           
+          -#: crates/yapfast-iced/src/message/mod.rs
+          +#: crates/yapfast-iced/src/markdown.rs crates/yapfast-iced/src/message/mod.rs
+           msgid "(edited)"
+           msgstr ""
+           
+          @@ -2564,12 +2564,16 @@ msgstr ""
+           msgid "Decline"
+           msgstr ""
+           
+          +#: crates/yapfast-iced/src/settings/catalog.rs
+          +msgid "Decode streams with the GPU"
+          +msgstr ""
+          +
+           #: crates/yapfast-iced/src/call/popups/device.rs
+           msgid "DeepFilterNet"
+           msgstr ""
+           
+           #: crates/yapfast-iced/src/settings/catalog.rs
+          -msgid "DeepFilterNet also takes out typing and other sudden noise. RNNoise uses less processing. Off sends your microphone as it is, for a quiet room. A call going on switches straight away."
+          +msgid "DeepFilterNet also takes out typing and other sudden noise. RNNoise uses less processing. WebRTC is the gentlest and leaves typing in. Off sends your microphone as it is, for a quiet room. A call going on switches straight away."
+           msgstr ""
+           
+           #: crates/yapfast-iced/src/profile/editor/colour.rs crates/yapfast-iced/src/profile/name_style.rs crates/yapfast-iced/src/settings/pages/accessibility.rs crates/yapfast-iced/src/settings/pages/sounds.rs
+          @@ -2632,6 +2636,10 @@ msgstr ""
+           msgid "Delete Emoji"
+           msgstr ""
+           
+          +#: crates/yapfast-iced/src/server_dialogs.rs
+          +msgid "Delete folder"
+          +msgstr ""
+          +
+           #: crates/yapfast-core/src/application/server_settings/audit_log.rs
+           msgid "Delete Integration"
+           msgstr ""
+          @@ -3440,6 +3448,18 @@ msgstr ""
+           msgid "Fold down"
+           msgstr ""
+           
+          +#: crates/yapfast-iced/src/server_dialogs.rs
+          +msgid "FOLDER COLOR"
+          +msgstr ""
+          +
+          +#: crates/yapfast-iced/src/server_dialogs.rs
+          +msgid "FOLDER NAME"
+          +msgstr ""
+          +
+          +#: crates/yapfast-iced/src/place_menus.rs crates/yapfast-iced/src/server_dialogs.rs
+          +msgid "Folder settings"
+          +msgstr ""
+          +
+           #: crates/yapfast-iced/src/forum.rs
+           msgid "Follow"
+           msgstr ""
+          @@ -4084,6 +4104,10 @@ msgstr ""
+           msgid "Interface sounds"
+           msgstr ""
+           
+          +#: crates/yapfast-core/src/chat.rs
+          +msgid "Invalid file type"
+          +msgstr ""
+          +
+           #: crates/yapfast-iced/src/message/mod.rs
+           msgid "Invalid Invite"
+           msgstr ""
+          @@ -4136,6 +4160,10 @@ msgstr ""
+           msgid "It takes almost no processor time and looks better at low bitrates. Off, or without one, Yapfast encodes on the processor."
+           msgstr ""
+           
+          +#: crates/yapfast-iced/src/settings/catalog.rs
+          +msgid "It takes much less processor time. Off, or where the card can't decode a stream, Yapfast decodes on the processor. Applies to the next stream you watch."
+          +msgstr ""
+          +
+           #: crates/yapfast-iced/src/active_now.rs
+           msgid "It's quiet for now..."
+           msgstr ""
+          @@ -4204,6 +4232,10 @@ msgstr ""
+           msgid "Join thread"
+           msgstr ""
+           
+          +#: crates/yapfast-iced/src/header.rs
+          +msgid "Join Video Call"
+          +msgstr ""
+          +
+           #: crates/yapfast-iced/src/profile/activity.rs
+           msgid "Join Voice"
+           msgstr ""
+          @@ -4640,7 +4672,7 @@ msgstr ""
+           msgid "Low"
+           msgstr ""
+           
+          -#: crates/yapfast-iced/src/profile/editor/styles.rs crates/yapfast-iced/src/settings/pages/profiles.rs
+          +#: crates/yapfast-iced/src/profile/editor/mod.rs crates/yapfast-iced/src/settings/pages/profiles.rs
+           msgid "Main Profile"
+           msgstr ""
+           
+          @@ -4780,6 +4812,18 @@ msgstr ""
+           msgid "Marketplace"
+           msgstr ""
+           
+          +#: crates/yapfast-iced/src/forum.rs
+          +msgid "Match All"
+          +msgstr ""
+          +
+          +#: crates/yapfast-iced/src/forum.rs
+          +msgid "Match Some"
+          +msgstr ""
+          +
+          +#: crates/yapfast-iced/src/settings/catalog.rs
+          +msgid "Match the application icon to the theme"
+          +msgstr ""
+          +
+           #: crates/yapfast-iced/src/signin.rs
+           msgid "MATRIX ID"
+           msgstr ""
+          @@ -4788,6 +4832,10 @@ msgstr ""
+           msgid "Matrix shows"
+           msgstr ""
+           
+          +#: crates/yapfast-core/src/chat.rs
+          +msgid "Max file size is {} MB please."
+          +msgstr ""
+          +
+           #: crates/yapfast-iced/src/server_dialogs.rs
+           msgid "MAX NUMBER OF USES"
+           msgstr ""
+          @@ -5112,7 +5160,7 @@ msgstr ""
+           msgid "Mute Soundboard"
+           msgstr ""
+           
+          -#: crates/yapfast-iced/src/place_menus.rs
+          +#: crates/yapfast-iced/src/call/stage/mod.rs crates/yapfast-iced/src/place_menus.rs
+           msgid "Mute Stream"
+           msgstr ""
+           
+          @@ -6694,7 +6742,7 @@ msgstr ""
+           msgid "Reset Banner"
+           msgstr ""
+           
+          -#: crates/yapfast-iced/src/settings/font.rs
+          +#: crates/yapfast-iced/src/forum.rs crates/yapfast-iced/src/settings/font.rs
+           msgid "Reset to default"
+           msgstr ""
+           
+          @@ -7182,6 +7230,10 @@ msgstr ""
+           msgid "Server Discovery"
+           msgstr ""
+           
+          +#: crates/yapfast-iced/src/server_dialogs.rs
+          +msgid "Server Folder"
+          +msgstr ""
+          +
+           #: crates/yapfast-iced/src/server_settings/profile.rs
+           msgid "SERVER INVITE BACKGROUND"
+           msgstr ""
+          @@ -7470,6 +7522,10 @@ msgstr ""
+           msgid "Sign in"
+           msgstr ""
+           
+          +#: crates/yapfast-iced/src/signin.rs
+          +msgid "Sign in at discord.com in your browser. Open Developer Tools, choose Network and reload the page. Select a /users/@me request and copy the Authorization value from Request Headers."
+          +msgstr ""
+          +
+           #: crates/yapfast-iced/src/signin.rs
+           msgid "Sign in to Yapfast"
+           msgstr ""
+          @@ -7914,6 +7970,10 @@ msgstr ""
+           msgid "Switch voice channel?"
+           msgstr ""
+           
+          +#: crates/yapfast-iced/src/call/dm.rs
+          +msgid "Switch with your camera on?"
+          +msgstr ""
+          +
+           #: crates/yapfast-core/src/emoji.rs
+           msgid "Symbols"
+           msgstr ""
+          @@ -7950,6 +8010,10 @@ msgstr ""
+           msgid "SYSTEM MESSAGES CHANNEL"
+           msgstr ""
+           
+          +#: crates/yapfast-iced/src/forum.rs
+          +msgid "TAG MATCHING"
+          +msgstr ""
+          +
+           #: crates/yapfast-iced/src/forum.rs
+           msgid "TAGS"
+           msgstr ""
+          @@ -8026,6 +8090,10 @@ msgstr ""
+           msgid "Text, menus and popouts stay solid."
+           msgstr ""
+           
+          +#: crates/yapfast-core/src/chat.rs
+          +msgid "That file type is not supported."
+          +msgstr ""
+          +
+           #: crates/yapfast-iced/src/settings/catalog.rs
+           msgid "The accounts people link, such as Steam or GitHub, on the card as on the full profile."
+           msgstr ""
+          @@ -8182,6 +8250,10 @@ msgstr ""
+           msgid "The recommended minimum size is 960x540 and recommended aspect ratio is 16:9."
+           msgstr ""
+           
+          +#: src/update.rs
+          +msgid "The release list is too large to be right."
+          +msgstr ""
+          +
+           #: src/update/signature.rs
+           msgid "The release's signature doesn't check out, so nothing was installed."
+           msgstr ""
+          @@ -8314,6 +8386,10 @@ msgstr ""
+           msgid "There's no download for your system yet."
+           msgstr ""
+           
+          +#: src/update/install.rs
+          +msgid "There's no macOS package for this version yet."
+          +msgstr ""
+          +
+           #: src/update/install.rs
+           msgid "There's no Windows installer for this version yet."
+           msgstr ""
+          @@ -8598,6 +8674,10 @@ msgstr ""
+           msgid "Too long by {}"
+           msgstr ""
+           
+          +#: crates/yapfast-core/src/chat.rs
+          +msgid "Too many uploads!"
+          +msgstr ""
+          +
+           #: crates/yapfast-iced/src/profile/name_style.rs
+           msgid "Toon"
+           msgstr ""
+          @@ -9130,6 +9210,10 @@ msgstr ""
+           msgid "Use the system title bar"
+           msgstr ""
+           
+          +#: crates/yapfast-iced/src/settings/catalog.rs
+          +msgid "Use the Yapfast icon for themes without a matching icon."
+          +msgstr ""
+          +
+           #: crates/yapfast-core/src/application/channel_settings/permissions.rs crates/yapfast-core/src/application/server_settings/audit_log.rs crates/yapfast-core/src/application/server_settings/permissions.rs
+           msgid "Use Voice Activity"
+           msgstr ""
+          @@ -9406,6 +9490,10 @@ msgstr ""
+           msgid "Watching"
+           msgstr ""
+           
+          +#: crates/yapfast-iced/src/settings/catalog.rs
+          +msgid "Watching a stream uses the graphics card's video decoder."
+          +msgstr ""
+          +
+           #: crates/yapfast-iced/src/call/stage/mod.rs
+           msgid "Watching: {}"
+           msgstr ""
+          @@ -9692,6 +9780,10 @@ msgstr[1] ""
+           msgid "You can hold down shift when clicking "
+           msgstr ""
+           
+          +#: crates/yapfast-core/src/chat.rs
+          +msgid "You can only upload {} files at a time!"
+          +msgstr ""
+          +
+           #: crates/yapfast-iced/src/profile/editor/card.rs
+           msgid "You can use markdown and links if you'd like."
+           msgstr ""
+          @@ -9896,6 +9988,10 @@ msgstr ""
+           msgid "Your display name, pronouns, avatar, banner and bio."
+           msgstr ""
+           
+          +#: crates/yapfast-core/src/chat.rs
+          +msgid "Your files are too powerful"
+          +msgstr ""
+          +
+           #: crates/yapfast-iced/src/settings/pages/notifications.rs
+           msgid "Your Matrix notification rules decide"
+           msgstr ""
+          diff --git a/crates/yapfast-core/src/application/plugins/calls.rs b/crates/yapfast-core/src/application/plugins/calls.rs
+          index 0eabaee4e..c05242efa 100644
+          --- a/crates/yapfast-core/src/application/plugins/calls.rs
+          +++ b/crates/yapfast-core/src/application/plugins/calls.rs
+          @@ -750,6 +750,7 @@ impl Application {
+                   }
+                   let suppressor = set.noise_suppression.as_deref().map(|name| match name {
+                       "rnnoise" => crate::noise::Suppressor::RNNoise,
+          +            "webrtc" => crate::noise::Suppressor::WebRTC,
+                       "off" => crate::noise::Suppressor::Off,
+                       _ => crate::noise::Suppressor::DeepFilterNet,
+                   });
+          @@ -1212,6 +1213,7 @@ fn suppressor_name(suppressor: crate::noise::Suppressor) -> &'static str {
+               match suppressor {
+                   crate::noise::Suppressor::DeepFilterNet => "deepfilternet",
+                   crate::noise::Suppressor::RNNoise => "rnnoise",
+          +        crate::noise::Suppressor::WebRTC => "webrtc",
+                   crate::noise::Suppressor::Off => "off",
+               }
+           }
+          diff --git a/crates/yapfast-core/src/chat.rs b/crates/yapfast-core/src/chat.rs
+          index 44742ac91..c7c51a842 100644
+          --- a/crates/yapfast-core/src/chat.rs
+          +++ b/crates/yapfast-core/src/chat.rs
+          @@ -7,6 +7,7 @@ use std::{collections::HashMap, fmt::Write as _, num::NonZeroU64, path::PathBuf,
+           use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
+           
+           use crate::{
+          +    i18n::{fill, tr},
+               network::{Capabilities, Network},
+               voice,
+           };
+          @@ -439,20 +440,20 @@ impl Refusal {
+           
+               pub fn title(&self) -> &'static str {
+                   match self {
+          -            Self::Invalid => "Invalid file type",
+          -            Self::TooMany => "Too many uploads!",
+          -            Self::TooLarge(_) => "Your files are too powerful",
+          +            Self::Invalid => tr("Invalid file type"),
+          +            Self::TooMany => tr("Too many uploads!"),
+          +            Self::TooLarge(_) => tr("Your files are too powerful"),
+                   }
+               }
+           
+               pub fn help(&self) -> String {
+                   match self {
+          -            Self::Invalid => "That file type is not supported.".into(),
+          -            Self::TooMany => format!("You can only upload {MAX_FILES} files at a time!"),
+          +            Self::Invalid => tr("That file type is not supported.").into(),
+          +            Self::TooMany => fill(tr("You can only upload {} files at a time!"), &[&MAX_FILES]),
+                       // As Discord's client writes sizes here, to two places.
+          -            Self::TooLarge(limit) => format!(
+          -                "Max file size is {:.2} MB please.",
+          -                *limit as f64 / 1_048_576.
+          +            Self::TooLarge(limit) => fill(
+          +                tr("Max file size is {} MB please."),
+          +                &[&format_args!("{:.2}", *limit as f64 / 1_048_576.)],
+                       ),
+                   }
+               }
+          diff --git a/crates/yapfast-core/src/discord_voice.rs b/crates/yapfast-core/src/discord_voice.rs
+          index 5a8b72dc3..a8a3bd50a 100644
+          --- a/crates/yapfast-core/src/discord_voice.rs
+          +++ b/crates/yapfast-core/src/discord_voice.rs
+          @@ -1517,7 +1517,7 @@ fn open_or_mute(
+               }
+           }
+           
+          -/// Everyone in the Discord voice channel, this account first, with a feed
+          +/// Everyone in the Discord voice channel, those who share first, with a feed
+           /// for each camera on: this account's `own`, and the others' from
+           /// `cameras`, which keeps one for each who films.
+           #[allow(
+          @@ -1626,7 +1626,9 @@ fn discord_participants(
+                       });
+                   }
+               }
+          -    participants.sort_by_key(|person| std::cmp::Reverse(person.local));
+          +    // They come so already, but for this account's own stream, which is live
+          +    // here before Discord says so.
+          +    participants.sort_by_key(|person| std::cmp::Reverse(person.streaming));
+               participants
+           }
+           
+          diff --git a/crates/yapfast-core/src/noise.rs b/crates/yapfast-core/src/noise.rs
+          index 4ea85601f..9699422d5 100644
+          --- a/crates/yapfast-core/src/noise.rs
+          +++ b/crates/yapfast-core/src/noise.rs
+          @@ -18,6 +18,9 @@ pub enum Suppressor {
+               /// Leaves the noise in; RNNoise still tells the gate which blocks are
+               /// speech.
+               Off,
+          +    /// WebRTC's own suppressor, without a network: gentler on the voice,
+          +    /// and it leaves typing in. RNNoise tells the gate what's speech.
+          +    WebRTC,
+           }
+           
+           impl Suppressor {
+          @@ -31,9 +34,9 @@ impl Suppressor {
+           
+               pub const fn choices() -> &'static [Self] {
+                   if cfg!(feature = "deep-filter") {
+          -            &[Self::DeepFilterNet, Self::RNNoise, Self::Off]
+          +            &[Self::DeepFilterNet, Self::RNNoise, Self::WebRTC, Self::Off]
+                   } else {
+          -            &[Self::RNNoise, Self::Off]
+          +            &[Self::RNNoise, Self::WebRTC, Self::Off]
+                   }
+               }
+           }
+          @@ -92,6 +95,7 @@ pub fn chosen() -> Suppressor {
+               match SUPPRESSOR.load(Ordering::Relaxed) {
+                   1 => Suppressor::RNNoise,
+                   2 => Suppressor::Off,
+          +        3 => Suppressor::WebRTC,
+                   _ => Suppressor::DeepFilterNet.effective(),
+               }
+           }
+          @@ -419,6 +423,55 @@ mod denoise {
+                   RNNoise(Box<nnnoiseless::DenoiseState<'static>>),
+                   /// RNNoise only hears speech; the block goes out as it came.
+                   Off(Box<nnnoiseless::DenoiseState<'static>>),
+          +        /// WebRTC takes the noise out; RNNoise only hears speech.
+          +        WebRTC(WebRtc, Box<nnnoiseless::DenoiseState<'static>>),
+          +    }
+          +
+          +    /// WebRTC's noise suppressor at one of its strengths.
+          +    struct WebRtc {
+          +        module: cxx::UniquePtr<webrtc_sys::apm::ffi::AudioProcessingModule>,
+          +        level: i32,
+          +    }
+          +
+          +    impl WebRtc {
+          +        /// 12, 18 or 21 dB, for Light, Medium and Full.
+          +        fn level(decibels: f32) -> i32 {
+          +            if decibels >= super::FULL {
+          +                3
+          +            } else if decibels >= 25.0 {
+          +                2
+          +            } else {
+          +                1
+          +            }
+          +        }
+          +
+          +        fn new(level: i32) -> Self {
+          +            Self {
+          +                module: webrtc_sys::apm::ffi::create_noise_suppressor(level),
+          +                level,
+          +            }
+          +        }
+          +
+          +        /// Takes the noise out of 10 ms of mono, in 16-bit range, in place.
+          +        fn block(&mut self, block: &mut [f32; BLOCK]) {
+          +            let mut samples = block.map(|value| value.clamp(-32768.0, 32767.0) as i16);
+          +            let pointer = samples.as_mut_ptr();
+          +            // SAFETY: both pointers name this block's samples for the whole
+          +            // call, and WebRTC takes the same buffer for input and output.
+          +            let failed = unsafe {
+          +                self.module.pin_mut().process_stream(
+          +                    pointer.cast_const(),
+          +                    BLOCK,
+          +                    pointer,
+          +                    BLOCK,
+          +                    48_000,
+          +                    1,
+          +                )
+          +            };
+          +            if failed == 0 {
+          +                *block = samples.map(f32::from);
+          +            }
+          +        }
+               }
+           
+               impl Denoiser {
+          @@ -445,6 +498,10 @@ mod denoise {
+                           },
+                           Suppressor::RNNoise => Network::RNNoise(nnnoiseless::DenoiseState::new()),
+                           Suppressor::Off => Network::Off(nnnoiseless::DenoiseState::new()),
+          +                Suppressor::WebRTC => Network::WebRTC(
+          +                    WebRtc::new(WebRtc::level(limit)),
+          +                    nnnoiseless::DenoiseState::new(),
+          +                ),
+                       };
+                       let mut denoiser = Self {
+                           suppressor,
+          @@ -474,6 +531,12 @@ mod denoise {
+                           return;
+                       }
+                       self.limit = decibels;
+          +            if let Network::WebRTC(suppressor, _) = &mut self.network {
+          +                let level = WebRtc::level(decibels);
+          +                if suppressor.level != level {
+          +                    *suppressor = WebRtc::new(level);
+          +                }
+          +            }
+                       self.mix = if decibels >= super::FULL {
+                           0.0
+                       } else {
+          @@ -594,6 +657,12 @@ mod denoise {
+                           Network::Off(network) => pair.each_ref().map(|block| {
+                               network.process_frame(&mut self.clean[..BLOCK], block) >= SPEECH_PROBABILITY
+                           }),
+          +                Network::WebRTC(suppressor, network) => pair.each_mut().map(|block| {
+          +                    let speech = network.process_frame(&mut self.clean[..BLOCK], block)
+          +                        >= SPEECH_PROBABILITY;
+          +                    suppressor.block(block);
+          +                    speech
+          +                }),
+                       }
+                   }
+               }
+          @@ -788,7 +857,7 @@ mod tests {
+                   #[cfg(not(feature = "deep-filter"))]
+                   assert_eq!(
+                       Suppressor::choices(),
+          -            &[Suppressor::RNNoise, Suppressor::Off]
+          +            &[Suppressor::RNNoise, Suppressor::WebRTC, Suppressor::Off]
+                   );
+                   #[cfg(feature = "deep-filter")]
+                   assert_eq!(saved.effective(), Suppressor::DeepFilterNet);
+          diff --git a/crates/yapfast-core/src/sounds.rs b/crates/yapfast-core/src/sounds.rs
+          index 1ee397347..ff7065cfc 100644
+          --- a/crates/yapfast-core/src/sounds.rs
+          +++ b/crates/yapfast-core/src/sounds.rs
+          @@ -533,6 +533,83 @@ pub fn gain(percent: u8) -> f32 {
+               (f32::from(percent.min(200)) / 100.0).powi(2)
+           }
+           
+          +/// The event volume slider's percentage as a gain: [`gain`] up to 100%, and
+          +/// from there on more, to 12 times (22 dB) at 200%. The loudest sounds pass
+          +/// full scale well before, and what's over it [`limit`] holds, so the
+          +/// slider's end makes the whole of a short sound louder, not its peak alone.
+          +pub fn event_gain(percent: u8) -> f32 {
+          +    let share = f32::from(percent.min(200)) / 100.0;
+          +    if share <= 1.0 {
+          +        share.powi(2)
+          +    } else {
+          +        share.powf(MOST_EVENT_GAIN.log2())
+          +    }
+          +}
+          +
+          +const MOST_EVENT_GAIN: f32 = 12.0;
+          +
+          +/// How far ahead [`limit`] looks, in frames: 5 ms, over which it turns down
+          +/// without a click.
+          +const LIMIT_AHEAD: usize = RATE as usize / 200;
+          +
+          +/// Turns interleaved stereo down around the peaks that pass full scale, and
+          +/// lets go over 80 ms, so a sound made louder doesn't distort as it would cut
+          +/// off there. One that fits stays as it is.
+          +fn limit(samples: &mut [f32]) {
+          +    const FULL: f32 = 0.98;
+          +    let mut gains: Vec<f32> = samples
+          +        .chunks(2)
+          +        .map(|frame| {
+          +            let peak = frame
+          +                .iter()
+          +                .fold(0.0f32, |peak, value| peak.max(value.abs()));
+          +            if peak > FULL { FULL / peak } else { 1.0 }
+          +        })
+          +        .collect();
+          +    if gains.iter().all(|&gain| gain == 1.0) {
+          +        return;
+          +    }
+          +    // The least gain wanted from each frame to LIMIT_AHEAD after it, back to
+          +    // 1 slowly.
+          +    let mut lowest = std::collections::VecDeque::<usize>::new();
+          +    let let_go = 1.0 - (-1.0 / (0.08 * RATE as f32)).exp();
+          +    let mut held = vec![1.0f32; gains.len()];
+          +    let mut next = 0;
+          +    let mut last = 1.0f32;
+          +    for (at, held) in held.iter_mut().enumerate() {
+          +        while next < gains.len() && next <= at + LIMIT_AHEAD {
+          +            while lowest
+          +                .back()
+          +                .is_some_and(|&back| gains[back] >= gains[next])
+          +            {
+          +                lowest.pop_back();
+          +            }
+          +            lowest.push_back(next);
+          +            next += 1;
+          +        }
+          +        while lowest.front().is_some_and(|&front| front < at) {
+          +            lowest.pop_front();
+          +        }
+          +        let wanted = lowest.front().map_or(1.0, |&front| gains[front]);
+          +        last = wanted.min(last + (1.0 - last) * let_go);
+          +        *held = last;
+          +    }
+          +    // Averaged over the frames before, which were turned down for this one
+          +    // already: it falls in a line, and is never over what a peak wants.
+          +    let first = held[0];
+          +    let mut sum = f64::from(first) * (LIMIT_AHEAD + 1) as f64;
+          +    for at in 0..held.len() {
+          +        let gone = at
+          +            .checked_sub(LIMIT_AHEAD + 1)
+          +            .map_or(first, |gone| held[gone]);
+          +        sum += f64::from(held[at]) - f64::from(gone);
+          +        gains[at] = (sum / (LIMIT_AHEAD + 1) as f64) as f32;
+          +    }
+          +    for (frame, gain) in samples.chunks_mut(2).zip(gains) {
+          +        frame.iter_mut().for_each(|value| *value *= gain);
+          +    }
+          +}
+          +
+           /// Plays `sound` once on `speaker`, a device id as in [`crate::voice::State`],
+           /// or the default output, at `volume` from [`gain`]. It's made and played on a
+           /// thread of its own, and overlaps any sound still playing.
+          @@ -685,19 +762,17 @@ pub fn event_name(sound: Sound) -> &'static str {
+           }
+           
+           /// Plays interleaved stereo samples to the end.
+          -fn play_samples(
+          -    mut samples: impl ExactSizeIterator<Item = f32>,
+          -    speaker: Option<&str>,
+          -) -> anyhow::Result<()> {
+          +fn play_samples(samples: impl Iterator<Item = f32>, speaker: Option<&str>) -> anyhow::Result<()> {
+               use anyhow::Context;
+               // Speakers that are gone play on the default ones.
+               let mut output = Output::<i16>::open_or_default(speaker, "Sound", RATE, 2, None)
+                   .context("could not open the speakers")?;
+          +    let mut samples: Vec<f32> = samples.collect();
+          +    limit(&mut samples);
+               let mut chunk = [0i16; RATE as usize / 50 * 2];
+          -    while samples.len() > 0 {
+          -        let filled = samples.len().min(chunk.len());
+          -        let part = &mut chunk[..filled];
+          -        for (sample, value) in part.iter_mut().zip(&mut samples) {
+          +    for values in samples.chunks(chunk.len()) {
+          +        let part = &mut chunk[..values.len()];
+          +        for (sample, value) in part.iter_mut().zip(values) {
+                       *sample = (value.clamp(-1.0, 1.0) * f32::from(i16::MAX)) as i16;
+                   }
+                   output.write(part).context("could not play")?;
+          @@ -753,6 +828,36 @@ mod tests {
+                   let peak = loudest.iter().fold(0.0f32, |peak, s| peak.max(s.abs()));
+                   assert!(peak * gain(200) <= 1.0 + 1e-3);
+               }
+          +
+          +    #[test]
+          +    fn a_sound_past_full_scale_is_louder_without_distortion() {
+          +        assert_eq!(event_gain(0), 0.0);
+          +        assert_eq!(event_gain(50), gain(50));
+          +        assert_eq!(event_gain(100), 1.0);
+          +        assert!((event_gain(200) - MOST_EVENT_GAIN).abs() < 1e-3);
+          +        assert!(event_gain(150) > gain(150));
+          +        let level = |samples: &[f32]| {
+          +            let power = samples.iter().map(|s| s * s).sum::<f32>() / samples.len() as f32;
+          +            10.0 * power.log10()
+          +        };
+          +        for set in SoundSet::ALL {
+          +            for sound in Sound::ALL {
+          +                let at = |volume: f32| -> Vec<f32> {
+          +                    render(set, sound).iter().map(|s| s * volume).collect()
+          +                };
+          +                // What fits isn't touched.
+          +                let mut fits = at(gain(150));
+          +                limit(&mut fits);
+          +                assert_eq!(fits, at(gain(150)));
+          +                let mut loud = at(event_gain(200));
+          +                limit(&mut loud);
+          +                let peak = loud.iter().fold(0.0f32, |peak, s| peak.max(s.abs()));
+          +                assert!(peak <= 0.981, "{set:?} {sound:?} peaks at {peak}");
+          +                let more = level(&loud) - level(&at(gain(200)));
+          +                assert!(more > 3.0, "{set:?} {sound:?} only {more} dB louder");
+          +            }
+          +        }
+          +    }
+           }
+           
+           #[cfg(test)]
+          diff --git a/crates/yapfast-core/src/stream_worker.rs b/crates/yapfast-core/src/stream_worker.rs
+          index 0099277be..96cf4855c 100644
+          --- a/crates/yapfast-core/src/stream_worker.rs
+          +++ b/crates/yapfast-core/src/stream_worker.rs
+          @@ -1177,11 +1177,6 @@ fn show_stream_picture(
+               size
+           }
+           
+          -/// How long a watched stream goes unseen before its frames are no longer
+          -/// decoded: long enough that a tile scrolled past, or a glance at another
+          -/// window, costs the streamer no keyframe.
+          -const REST_AFTER: Duration = Duration::from_secs(5);
+          -
+           /// The connection asks on joining. A decoder can accept frames without
+           /// producing a picture or reporting an error. Retry until the first picture.
+           fn retry_first_picture(waiting: &mut Option<Instant>, now: Instant) -> bool {
+          @@ -1223,9 +1218,6 @@ fn watch(
+               let (mut scratch, mut turned) = (vec![], vec![]);
+               let mut waiting = Some(Instant::now());
+               let mut failures = 0u64;
+          -    // Since when nothing has shown the pictures, and whether the decoder
+          -    // rests meanwhile, with when it last asked for the keyframe to wake on.
+          -    let (mut unseen_since, mut resting, mut asked) = (None::<Instant>, false, None::<Instant>);
+               // For the Stream tab: what had come in at the last report, and the
+               // pictures decoded and their size since.
+               let mut measured = (Instant::now(), ReceivedSoFar::default());
+          @@ -1272,29 +1264,6 @@ fn watch(
+                   let Some(frame) = receiver.next(Duration::from_millis(100)) else {
+                       continue;
+                   };
+          -        // Once nothing has shown the stream for a while, its frames aren't
+          -        // decoded either. When the window takes its last picture again, the
+          -        // decoder starts again at a keyframe, which it asks for.
+          -        if waiting.is_none() && writer.unseen() {
+          -            let since = *unseen_since.get_or_insert_with(Instant::now);
+          -            if !resting && since.elapsed() >= REST_AFTER {
+          -                tracing::info!("nothing shows the stream; decoding stops until something does");
+          -                resting = true;
+          -            }
+          -            if resting {
+          -                continue;
+          -            }
+          -        } else {
+          -            unseen_since = None;
+          -            if resting && !frame.keyframe {
+          -                if asked.is_none_or(|asked| asked.elapsed() >= Duration::from_secs(1)) {
+          -                    receiver.request_keyframe();
+          -                    asked = Some(Instant::now());
+          -                }
+          -                continue;
+          -            }
+          -            (resting, asked) = (false, None);
+          -        }
+                   if decoder
+                       .as_ref()
+                       .is_none_or(|decoder| decoder.codec() != frame.codec)
+          @@ -1331,8 +1300,11 @@ fn watch(
+                           continue;
+                       }
+                   };
+          -        // Decoded all the same until the decoder rests, since the frames
+          -        // after it build on it, but not made into a picture nothing shows.
+          +        // Decoded all the same, however long nothing shows the stream: the
+          +        // frames after it build on it, so the next one shows as soon as
+          +        // the window does. Resting until a keyframe left the stream frozen,
+          +        // or black, for as long as the streamer took to send one. Only the
+          +        // picture nothing shows isn't made.
+                   if waiting.is_none() && writer.unseen() {
+                       continue;
+                   }
+          diff --git a/crates/yapfast-discord/src/embed.rs b/crates/yapfast-discord/src/embed.rs
+          index dfd456646..24b781c07 100644
+          --- a/crates/yapfast-discord/src/embed.rs
+          +++ b/crates/yapfast-discord/src/embed.rs
+          @@ -52,8 +52,8 @@ fn text(value: &Value) -> Option<String> {
+           
+           /// The most an embed's picture shows at; Discord keeps these smaller than an
+           /// attached picture.
+          -const EMBED_WIDTH: u64 = 360;
+          -const EMBED_HEIGHT: u64 = 270;
+          +const EMBED_WIDTH: u64 = 400;
+          +const EMBED_HEIGHT: u64 = 300;
+           
+           /// A picture of an embed as an attachment, when Discord's proxy has it.
+           fn picture(value: &Value, shown: Shown, thumbnail: bool) -> Option<Attachment> {
+          @@ -423,7 +423,7 @@ mod tests {
+                   assert_eq!(video.video_url.as_deref(), Some(proxy));
+                   assert_eq!(
+                       video.preview_url.as_deref(),
+          -            Some(format!("{proxy}?format=webp&width=360&height=203").as_str()),
+          +            Some(format!("{proxy}?format=webp&width=400&height=225").as_str()),
+                       "its first frame is its poster"
+                   );
+               }
+          @@ -441,7 +441,7 @@ mod tests {
+                   let picture = &parsed.pictures[0];
+                   assert_eq!(
+                       picture.preview_url.as_deref(),
+          -            Some(format!("{proxy}?animated=true&format=webp&width=312&height=270").as_str())
+          +            Some(format!("{proxy}?animated=true&format=webp&width=347&height=300").as_str())
+                   );
+                   assert!(
+                       picture
+          diff --git a/crates/yapfast-discord/src/service.rs b/crates/yapfast-discord/src/service.rs
+          index 195c1f1e1..74549c09a 100644
+          --- a/crates/yapfast-discord/src/service.rs
+          +++ b/crates/yapfast-discord/src/service.rs
+          @@ -531,7 +531,8 @@ pub struct Snapshot {
+               /// Friend requests waiting for an answer: those sent to this account
+               /// first, then those it sent, the newest first in each.
+               pub friend_requests: Arc<[FriendRequest]>,
+          -    /// Who is in each voice channel, by channel id and then by name.
+          +    /// Who is in each voice channel, by channel id: those who share their
+          +    /// screen first, and then by name.
+               #[serde(skip)]
+               pub voice: HashMap<String, Vec<VoiceMember>>,
+               /// When each busy server voice channel's session started, in Unix
+          diff --git a/crates/yapfast-discord/src/service/tracker.rs b/crates/yapfast-discord/src/service/tracker.rs
+          index 24aec9b56..f0178ea19 100644
+          --- a/crates/yapfast-discord/src/service/tracker.rs
+          +++ b/crates/yapfast-discord/src/service/tracker.rs
+          @@ -2432,10 +2432,11 @@ impl Tracker {
+                       }
+                   }
+                   for members in voice.values_mut() {
+          +            // Those who share their screen first, as in Discord's client.
+                       members.sort_by(|a, b| {
+          -                a.name
+          -                    .to_lowercase()
+          -                    .cmp(&b.name.to_lowercase())
+          +                b.streaming
+          +                    .cmp(&a.streaming)
+          +                    .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+                               .then_with(|| a.user_id.cmp(&b.user_id))
+                       });
+                   }
+          diff --git a/crates/yapfast-discord/src/unread.rs b/crates/yapfast-discord/src/unread.rs
+          index 3412d9923..8bf14f779 100644
+          --- a/crates/yapfast-discord/src/unread.rs
+          +++ b/crates/yapfast-discord/src/unread.rs
+          @@ -425,7 +425,8 @@ impl Unreads {
+               /// settings as Discord's clients do. A DM notifies unless it's muted. In a server,
+               /// the channel's level applies, else its category's, the account's for the server,
+               /// then the server's default: every message, mentions only, or nothing. Muting a
+          -    /// server, category or channel leaves only mentions. Only written messages notify:
+          +    /// server, category or channel leaves only mentions by name: a role's and
+          +    /// @everyone stay quiet there. Only written messages notify:
+               /// people's messages and replies, and apps' answers to their commands, but not joins,
+               /// pins and the like. A thread's message follows `thread`'s own settings, else
+               /// those of `place`, its channel, and only mentions notify from one this account
+          @@ -453,19 +454,23 @@ impl Unreads {
+                           .get(PRIVATE)
+                           .is_some_and(|settings| settings.channel_muted(channel, now()));
+                   };
+          +        let muted = self.muted_in(guild, place, category, thread);
+          +        let pinged = || match self.ping(guild, message, me, roles.get(guild), muted) {
+          +            Some(kind) => !muted || kind == MentionKind::Direct,
+          +            None => false,
+          +        };
+                   if thread.is_some_and(|thread| !thread.joined) {
+          -            return self.mentions_me(guild, message, me, roles.get(guild));
+          +            return pinged();
+                   }
+                   let settings = self.settings.get(guild);
+                   let default = self.default_levels.get(guild).copied().unwrap_or_default();
+                   let level = thread.and_then(|thread| thread.level).unwrap_or_else(|| {
+                       settings.map_or(default, |settings| settings.level(place, category, default))
+                   });
+          -        let muted = self.muted_in(guild, place, category, thread);
+                   match level {
+                       Level::Nothing => false,
+                       Level::All if !muted => true,
+          -            _ => self.mentions_me(guild, message, me, roles.get(guild)),
+          +            _ => pinged(),
+                   }
+               }
+           
+          @@ -490,17 +495,6 @@ impl Unreads {
+                       })
+               }
+           
+          -    /// Whether a guild message pings this account, respecting its settings.
+          -    fn mentions_me(
+          -        &self,
+          -        guild: &str,
+          -        message: &Value,
+          -        me: &str,
+          -        roles: Option<&Vec<String>>,
+          -    ) -> bool {
+          -        self.ping(guild, message, me, roles, false).is_some()
+          -    }
+          -
+               /// How a guild message pings this account, respecting its settings, or
+               /// not at all: by name, then through a role, then with @everyone or
+               /// @here, whichever is the most important of those it does. In a place
+          @@ -721,6 +715,10 @@ mod tests {
+                       &message(Some("10"), "13", ping.clone()),
+                       Some("4")
+                   ));
+          +        // @everyone and @here call where it isn't muted, and not where it is.
+          +        let everyone = json!({"mention_everyone": true, "content": "@everyone"});
+          +        assert!(notifies(&message(Some("20"), "21", everyone.clone()), None));
+          +        assert!(!notifies(&message(Some("10"), "13", everyone), Some("4")));
+                   // A large server defaults to mentions.
+                   assert!(!notifies(&message(Some("20"), "21", json!({})), None));
+                   assert!(notifies(&message(Some("20"), "21", ping), None));
+          diff --git a/crates/yapfast-iced-kit/src/elide.rs b/crates/yapfast-iced-kit/src/elide.rs
+          index aee34eb6f..de1eb06e8 100644
+          --- a/crates/yapfast-iced-kit/src/elide.rs
+          +++ b/crates/yapfast-iced-kit/src/elide.rs
+          @@ -27,9 +27,10 @@ use iced::{
+                   widget::{Operation, Tree, tree},
+               },
+           };
+          +use unicode_segmentation::UnicodeSegmentation as _;
+           
+           use crate::{
+          -    fonts::REGULAR,
+          +    fonts::{REGULAR, is_emoji},
+               piece::{TextLight, draw_light},
+           };
+           
+          @@ -145,7 +146,63 @@ struct State {
+               effect_text: Option<String>,
+           }
+           
+          +/// An emoji's size against its line's in a name: 1.36 em as the emoji font
+          +/// draws it, for a message's, is a quarter more than Discord's in a
+          +/// channel's name, which are as tall as the words' em.
+          +const EMOJI: f32 = 0.76;
+          +
+          +/// `content` cut where emoji and words meet, each piece with whether it's
+          +/// emoji.
+          +fn emoji_runs(content: &str) -> Vec<(&str, bool)> {
+          +    let mut runs: Vec<(&str, bool)> = Vec::new();
+          +    let mut start = 0;
+          +    for (at, cluster) in content.grapheme_indices(true) {
+          +        let emoji = is_emoji(cluster);
+          +        match runs.last_mut() {
+          +            Some((run, of)) if *of == emoji => *run = &content[start..at + cluster.len()],
+          +            _ => {
+          +                start = at;
+          +                runs.push((cluster, emoji));
+          +            }
+          +        }
+          +    }
+          +    runs
+          +}
+          +
+           impl State {
+          +    /// `content` shaped on one line without an end, its emoji at
+          +    /// [`EMOJI`]'s size.
+          +    fn shaped(&self, content: &str, line_height: LineHeight) -> Paragraph {
+          +        let unbounded = Size::new(f32::INFINITY, f32::INFINITY);
+          +        // Most names have none.
+          +        if content.is_ascii() || !content.graphemes(true).any(is_emoji) {
+          +            return Paragraph::with_text(self.text(content, unbounded, line_height));
+          +        }
+          +        let spans: Vec<text::Span<'_, (), Font>> = emoji_runs(content)
+          +            .into_iter()
+          +            .map(|(run, emoji)| {
+          +                let span = text::Span::new(run);
+          +                if emoji {
+          +                    span.size(self.size * EMOJI)
+          +                } else {
+          +                    span
+          +                }
+          +            })
+          +            .collect();
+          +        let text = self.text("", unbounded, line_height);
+          +        Paragraph::with_spans(text::Text {
+          +            content: &spans[..],
+          +            bounds: text.bounds,
+          +            size: text.size,
+          +            line_height: text.line_height,
+          +            font: text.font,
+          +            align_x: text.align_x,
+          +            align_y: text.align_y,
+          +            shaping: text.shaping,
+          +            wrapping: text.wrapping,
+          +        })
+          +    }
+          +
+               fn text<'t>(
+                   &self,
+                   content: &'t str,
+          @@ -277,19 +334,17 @@ impl<M> Widget<M, Theme, Renderer> for Elide<'_> {
+                           state.version = version;
+                       }
+                       state.room = room;
+          -            let unbounded = Size::new(f32::INFINITY, f32::INFINITY);
+          -            let whole = Paragraph::with_text(state.text(content, unbounded, line_height));
+          +            let whole = state.shaped(content, line_height);
+                       let natural = whole.min_width();
+                       state.cut = None;
+                       state.shown = if natural <= room + 0.5 {
+                           whole
+                       } else {
+          -                let tail =
+          -                    Paragraph::with_text(state.text(ELLIPSIS, unbounded, line_height)).min_width();
+          +                let tail = state.shaped(ELLIPSIS, line_height).min_width();
+                           let end = content.floor_char_boundary(cut_at(&whole, room, tail));
+                           let kept = content[..end].trim_end();
+                           let cut = format!("{kept}{ELLIPSIS}");
+          -                let shown = Paragraph::with_text(state.text(&cut, unbounded, line_height));
+          +                let shown = state.shaped(&cut, line_height);
+                           state.cut = Some(cut);
+                           shown
+                       };
+          diff --git a/crates/yapfast-iced-kit/src/fonts.rs b/crates/yapfast-iced-kit/src/fonts.rs
+          index 9dab31888..054970206 100644
+          --- a/crates/yapfast-iced-kit/src/fonts.rs
+          +++ b/crates/yapfast-iced-kit/src/fonts.rs
+          @@ -358,7 +358,7 @@ impl cosmic_text::Fallback for Fallback {
+           /// asked to be one with variation selector 16 (☀️, ©️), a keycap (1️⃣), a
+           /// flag or a skin tone. A character that is text by default stays text on
+           /// its own (©, ↔, ☀), as does any with the text selector.
+          -fn is_emoji(cluster: &str) -> bool {
+          +pub(crate) fn is_emoji(cluster: &str) -> bool {
+               let Some(first) = cluster.chars().next() else {
+                   return false;
+               };
+          diff --git a/crates/yapfast-iced/src/call/popups/device.rs b/crates/yapfast-iced/src/call/popups/device.rs
+          index f6a2b0930..d533ffeb4 100644
+          --- a/crates/yapfast-iced/src/call/popups/device.rs
+          +++ b/crates/yapfast-iced/src/call/popups/device.rs
+          @@ -224,7 +224,8 @@ pub(super) fn device_menu<'a>(ctx: crate::ctx::Ctx<'a>, input: bool) -> Element<
+                               heading(theme, tr("NOISE SUPPRESSION"), 0.0),
+                               controls::choices(
+                                   theme,
+          -                        &[tr("DeepFilterNet"), tr("RNNoise"), tr("Off")][3 - choices.len()..],
+          +                        &[tr("DeepFilterNet"), tr("RNNoise"), "WebRTC", tr("Off")]
+          +                            [4 - choices.len()..],
+                                   current,
+                                   move |index| Message::Call(Event::Suppressor(choices[index])),
+                               ),
+          diff --git a/crates/yapfast-iced/src/call/popups/mod.rs b/crates/yapfast-iced/src/call/popups/mod.rs
+          index 62b36d161..20c00d0f0 100644
+          --- a/crates/yapfast-iced/src/call/popups/mod.rs
+          +++ b/crates/yapfast-iced/src/call/popups/mod.rs
+          @@ -132,7 +132,7 @@ pub fn call_popup_view<'a>(
+                           width,
+                       )
+                   }
+          -        Popup::MoreOptions => (more_options(ctx)?, 250.0),
+          +        Popup::MoreOptions => (more_options(ctx)?, DEVICE_WIDTH),
+                   Popup::SoundboardVolume => (
+                       container(device::call_soundboard_slider(ctx))
+                           .padding([10, 14])
+          diff --git a/crates/yapfast-iced/src/call/stage/layout.rs b/crates/yapfast-iced/src/call/stage/layout.rs
+          index 5e443a35e..f8b2d466b 100644
+          --- a/crates/yapfast-iced/src/call/stage/layout.rs
+          +++ b/crates/yapfast-iced/src/call/stage/layout.rs
+          @@ -13,7 +13,8 @@ pub(super) const GAP: f32 = 12.0;
+           
+           pub(super) const INSET: f32 = 24.0;
+           
+          -/// Tiles' shape, and the widest a tile of the grid gets.
+          +/// Tiles' shape, and the widest a tile of the grid gets while nobody shows
+          +/// a stream or a camera ([`Stage::widest`]).
+           pub(super) const ASPECT: f32 = 0.5625;
+           
+           pub(super) const WIDEST: f32 = 420.0;
+          @@ -166,6 +167,23 @@ impl<'a> Stage<'a> {
+                       .collect()
+               }
+           
+          +    /// The widest `slots`' tiles get in the grid: streams and cameras fill
+          +    /// the stage between them, as in Discord's client; avatars alone don't.
+          +    pub fn widest(&self, slots: &[Slot]) -> f32 {
+          +        let shows = |slot: &Slot| match *slot {
+          +            Slot::OwnScreen | Slot::Stream(_) => true,
+          +            Slot::Person(person) => {
+          +                let person = &self.participants[person];
+          +                camera_shown(person, self.disabled) || self.stream_in_tile(person)
+          +            }
+          +        };
+          +        if slots.iter().any(shows) {
+          +            f32::INFINITY
+          +        } else {
+          +            WIDEST
+          +        }
+          +    }
+          +
+               /// What a tile is popped out as: someone's tile whose stream is out
+               /// keeps them, and goes only with them.
+               fn popped_as(&self, slot: Slot) -> Focus {
+          @@ -280,18 +298,27 @@ impl<'a> Stage<'a> {
+           /// Where each tile goes on a stage of `size`, by place, with `focused`
+           /// large and the others in rows beneath it, and how tall the tiles are
+           /// together. Full screen, or with `hide_members` while a tile is large,
+          -/// shows the large one alone and sets every other to [`Size::ZERO`].
+          +/// shows the large one alone and sets every other to [`Size::ZERO`]. The
+          +/// grid's tiles are at most `widest` wide.
+           pub fn tiles(
+               count: usize,
+               focused: Option<usize>,
+               size: Size,
+               full: bool,
+               hide_members: bool,
+          +    widest: f32,
+           ) -> (Vec<Rectangle>, f32) {
+               if count == 0 {
+                   return (Vec::new(), size.height);
+               }
+          -    let (gap, inset) = if full { (0.0, 0.0) } else { (GAP, INSET) };
+          +    let (gap, inset) = if full {
+          +        (0.0, 0.0)
+          +    } else if widest > WIDEST {
+          +        // What people watch has the stage to itself, up to its edge.
+          +        (GAP, GAP)
+          +    } else {
+          +        (GAP, INSET)
+          +    };
+               let (width, height) = (size.width, size.height);
+               let span = width - 2.0 * inset;
+               let focusing = focused.is_some_and(|focused| focused < count);
+          @@ -303,7 +330,7 @@ pub fn tiles(
+               let fitted = |columns: usize| {
+                   let rows = count.div_ceil(columns) as f32;
+                   let columns = columns as f32;
+          -        WIDEST
+          +        widest
+                       .min((span - (columns - 1.0) * gap) / columns)
+                       .min((height - 2.0 * inset - (rows - 1.0) * gap) / rows / ASPECT)
+               };
+          @@ -373,7 +400,7 @@ pub fn tiles(
+               } else if fit_all.is_some() {
+                   fitted(columns)
+               } else {
+          -        WIDEST.min((span - (columns as f32 - 1.0) * gap) / columns as f32)
+          +        widest.min((span - (columns as f32 - 1.0) * gap) / columns as f32)
+               };
+               let tile_height = tile_width * ASPECT;
+               let placed = if focusing { others } else { count };
+          @@ -457,15 +484,15 @@ pub(super) fn self_preview(focused: Rectangle, local: Rectangle) -> Option<Recta
+           #[test]
+           fn hidden_local_camera_fits_inside_the_focused_tile() {
+               let stage = Size::new(1000.0, 600.0);
+          -    let (hidden, _) = tiles(2, Some(1), stage, false, true);
+          +    let (hidden, _) = tiles(2, Some(1), stage, false, true, WIDEST);
+               let preview = self_preview(hidden[1], hidden[0]).unwrap();
+               assert!(preview.x > hidden[1].x);
+               assert!(preview.x + preview.width < hidden[1].x + hidden[1].width);
+               assert!(preview.y + preview.height < hidden[1].y + hidden[1].height);
+               assert!(shown_at(preview, 0.0, stage.height, 1.0).is_some());
+          -    let (visible, _) = tiles(2, Some(1), stage, false, false);
+          +    let (visible, _) = tiles(2, Some(1), stage, false, false, WIDEST);
+               assert!(self_preview(visible[1], visible[0]).is_none());
+          -    let (full, _) = tiles(2, Some(1), stage, true, false);
+          +    let (full, _) = tiles(2, Some(1), stage, true, false, WIDEST);
+               assert!(self_preview(full[1], full[0]).is_some());
+               assert!(self_preview(full[1], full[1]).is_none());
+           }
+          @@ -521,22 +548,53 @@ mod tests {
+               #[test]
+               fn two_tiles_sit_side_by_side_and_one_large_puts_the_other_under_it() {
+                   let stage = Size::new(1500.0, 800.0);
+          -        let (grid, _) = tiles(2, None, stage, false, false);
+          +        let (grid, _) = tiles(2, None, stage, false, false, WIDEST);
+                   assert_eq!(grid[0].y, grid[1].y);
+                   assert!(grid[0].x + grid[0].width <= grid[1].x);
+          -        let (focused, _) = tiles(2, Some(1), stage, false, false);
+          +        let (focused, _) = tiles(2, Some(1), stage, false, false, WIDEST);
+                   assert!(focused[1].width > focused[0].width);
+                   assert!(focused[0].y > focused[1].y + focused[1].height);
+          -        let (full, _) = tiles(2, Some(1), stage, true, false);
+          +        let (full, _) = tiles(2, Some(1), stage, true, false, WIDEST);
+                   assert_eq!(full[1], Rectangle::new(Point::ORIGIN, stage));
+                   assert_eq!(shown_at(full[0], 0.0, stage.height, 1.0), None, "alone");
+               }
+           
+          +    #[test]
+          +    fn two_streams_fill_the_stage_half_each() {
+          +        let people = [
+          +            person("me", true, true, false),
+          +            person("ana", false, true, false),
+          +            person("bo", false, false, false),
+          +        ];
+          +        let stage = Stage {
+          +            participants: &people,
+          +            sharing: true,
+          +            hide_own_camera: false,
+          +            hide_non_video: true,
+          +            disabled: None,
+          +            out: &[],
+          +        };
+          +        let slots = stage.slots();
+          +        assert_eq!(slots, [Slot::OwnScreen, Slot::Person(1)]);
+          +        let size = Size::new(1457.0, 754.0);
+          +        let widest = stage.widest(&slots);
+          +        let (grid, content) = tiles(slots.len(), None, size, false, false, widest);
+          +        assert_eq!(grid[0].y, grid[1].y, "side by side");
+          +        assert!(grid[0].width > 700.0 && grid[1].width > 700.0, "{grid:?}");
+          +        assert!(grid[1].x + grid[1].width <= size.width);
+          +        assert_eq!(content, size.height, "nothing to scroll");
+          +        // Side by side only where that's larger.
+          +        let (tall, _) = tiles(2, None, Size::new(700.0, 900.0), false, false, widest);
+          +        assert_eq!(tall[0].x, tall[1].x, "one over the other");
+          +        // Avatars alone keep their size.
+          +        assert_eq!(stage.widest(&[Slot::Person(2)]), WIDEST);
+          +    }
+          +
+               #[test]
+               fn hiding_members_collapses_the_strip_and_expands_the_focused_tile() {
+                   let stage = Size::new(1500.0, 800.0);
+          -        let (shown, _) = tiles(3, Some(0), stage, false, false);
+          -        let (hidden, content) = tiles(3, Some(0), stage, false, true);
+          +        let (shown, _) = tiles(3, Some(0), stage, false, false, WIDEST);
+          +        let (hidden, content) = tiles(3, Some(0), stage, false, true, WIDEST);
+                   assert!(hidden[0].height > shown[0].height);
+                   assert!(hidden[0].width > shown[0].width);
+                   assert_eq!(hidden[0].height, stage.height - 2.0 * INSET);
+          @@ -548,8 +606,8 @@ mod tests {
+                   assert_eq!(content, stage.height);
+                   // Without a focused tile, hiding members leaves the grid alone.
+                   assert_eq!(
+          -            tiles(3, None, stage, false, true),
+          -            tiles(3, None, stage, false, false)
+          +            tiles(3, None, stage, false, true, WIDEST),
+          +            tiles(3, None, stage, false, false, WIDEST)
+                   );
+               }
+           
+          @@ -564,7 +622,7 @@ mod tests {
+                       Size::new(524.0, 452.0),
+                   ] {
+                       for count in [2, 4, 6, 9] {
+          -                let (grid, content) = tiles(count, None, stage, false, false);
+          +                let (grid, content) = tiles(count, None, stage, false, false, WIDEST);
+                           assert!(content <= stage.height + 0.5, "{count} in {stage:?} scroll");
+                           for tile in &grid {
+                               assert!(
+          @@ -580,7 +638,7 @@ mod tests {
+               #[test]
+               fn many_tiles_scroll_and_only_those_in_sight_are_made() {
+                   let stage = Size::new(900.0, 500.0);
+          -        let (grid, content) = tiles(60, None, stage, false, false);
+          +        let (grid, content) = tiles(60, None, stage, false, false, WIDEST);
+                   assert!(content > stage.height, "taller than the stage");
+                   let last = *grid.last().unwrap();
+                   assert_eq!(shown_at(last, 0.0, stage.height, 1.0), None, "below");
+          diff --git a/crates/yapfast-iced/src/call/stage/mod.rs b/crates/yapfast-iced/src/call/stage/mod.rs
+          index 01b694bc4..c6b0eeff7 100644
+          --- a/crates/yapfast-iced/src/call/stage/mod.rs
+          +++ b/crates/yapfast-iced/src/call/stage/mod.rs
+          @@ -159,6 +159,7 @@ fn stage_in(app: &App, size: Size) -> (Vec<Slot>, Option<usize>, Vec<Rectangle>,
+                   size,
+                   full,
+                   !full && crate::call::members_hidden(app),
+          +        stage.widest(&slots),
+               );
+               if let Some(focused) = focused {
+                   for (place, slot) in slots.iter().enumerate() {
+          @@ -232,7 +233,7 @@ pub fn keep_focus(app: &mut App) {
+           /// shared, a message's video. With the call off screen, the corner's
+           /// shows there; a tile popped out shows in its window, at its size. A
+           /// stream watched that shows nowhere has its frames left untaken, so its
+          -/// worker makes it no pictures.
+          +/// worker makes it no pictures, and keeps its last for when it shows again.
+           pub fn place_videos(app: &mut App) {
+               let shown = stage_shown(app);
+               let (slots, focused, tiles, content) = stage(app);
+          @@ -349,6 +350,8 @@ pub fn place_videos(app: &mut App) {
+                       sources
+                           .mapped
+                           .push((stream_key(&watching.user), frames.clone()));
+          +        } else {
+          +            sources.hidden.push(stream_key(&watching.user));
+                   }
+               }
+               if let Some(sharing) = &voice.sharing {
+          diff --git a/crates/yapfast-iced/src/layout.rs b/crates/yapfast-iced/src/layout.rs
+          index 8f620ad41..3382560e1 100644
+          --- a/crates/yapfast-iced/src/layout.rs
+          +++ b/crates/yapfast-iced/src/layout.rs
+          @@ -1035,13 +1035,13 @@ impl Voice {
+           
+               /// How loud one of Yapfast's sounds plays, as a gain.
+               pub fn sound_gain(&self, sound: yapfast_core::sounds::Sound) -> f32 {
+          -        use yapfast_core::sounds::gain;
+          +        use yapfast_core::sounds::{event_gain, gain};
+                   let each = if self.adjust_each_sound {
+                       self.each_volume(sound)
+                   } else {
+                       100
+                   };
+          -        gain(self.sound_volume.unwrap_or(100)) * gain(each)
+          +        event_gain(self.sound_volume.unwrap_or(100)) * gain(each)
+               }
+           
+               /// A sound's own volume, as its slider's percentage; until it's set, one
+          diff --git a/crates/yapfast-iced/src/markdown.rs b/crates/yapfast-iced/src/markdown.rs
+          index 601f6cb0b..be2217470 100644
+          --- a/crates/yapfast-iced/src/markdown.rs
+          +++ b/crates/yapfast-iced/src/markdown.rs
+          @@ -800,9 +800,23 @@ pub struct Body {
+               pub parts: Vec<Part>,
+               /// Nothing but one to thirty emoji: they show large.
+               pub jumbo: bool,
+          +    /// A changed message's: "(edited)" follows its last words.
+          +    pub edited: bool,
+           }
+           
+           impl Body {
+          +    /// Whether "(edited)" shows after its last words: it has a line of its
+          +    /// own under a code block, a heading or large emoji.
+          +    pub fn marks_edit(&self) -> bool {
+          +        self.edited
+          +            && !self.jumbo
+          +            && !self.is_empty()
+          +            && self
+          +                .parts
+          +                .last()
+          +                .is_some_and(|part| part.shape == Shape::Text)
+          +    }
+          +
+               /// The address of every picture over its text: custom emoji and what
+               /// plugins set in.
+               pub fn pictures(&self) -> impl Iterator<Item = &str> {
+          @@ -912,6 +926,7 @@ pub(crate) fn parse_from(
+               }
+               let body = Body {
+                   jumbo: false,
+          +        edited: false,
+                   parts,
+               };
+               Body {
+          @@ -1191,6 +1206,7 @@ pub fn plain(text: &str) -> Body {
+               let runs = inline(&links::linkify(&links::escape_markdown(text)));
+               Body {
+                   jumbo: false,
+          +        edited: false,
+                   parts: vec![Part {
+                       shape: Shape::Text,
+                       quoted: false,
+          @@ -1299,6 +1315,7 @@ pub fn notice(message: &ChatMessage, notice: &Notice, text: u32, muted: u32) ->
+               });
+               Body {
+                   jumbo: false,
+          +        edited: false,
+                   parts: vec![Part {
+                       shape: Shape::Text,
+                       quoted: false,
+          @@ -1862,7 +1879,7 @@ impl<'c> crate::ctx::Ctx<'c> {
+                       let mut tips = Vec::new();
+                       let mut rounded = Vec::new();
+                       let mut holders = Vec::new();
+          -            let spans: Vec<_> = part
+          +            let mut spans: Vec<_> = part
+                           .runs
+                           .iter()
+                           .enumerate()
+          @@ -1909,6 +1926,15 @@ impl<'c> crate::ctx::Ctx<'c> {
+                               }
+                           })
+                           .collect();
+          +            // No run of the message's, so a copy of its words leaves it out.
+          +            if body.marks_edit() && index + 1 == body.parts.len() {
+          +                spans.push(
+          +                    iced::widget::span(format!(" {}", tr("(edited)")))
+          +                        .size(theme.type_size("small", 10.0))
+          +                        .font(theme.font("small", crate::fonts::REGULAR))
+          +                        .color(theme.muted),
+          +                );
+          +            }
+                       let light_role = if matches!(part.shape, Shape::Heading(_)) {
+                           yapfast_core::themes::package::art::TextRole::Headings
+                       } else {
+          diff --git a/crates/yapfast-iced/src/message/attachments.rs b/crates/yapfast-iced/src/message/attachments.rs
+          index e448a4580..459156e19 100644
+          --- a/crates/yapfast-iced/src/message/attachments.rs
+          +++ b/crates/yapfast-iced/src/message/attachments.rs
+          @@ -42,6 +42,23 @@ pub fn play_badge<'a>(ctx: crate::ctx::Ctx<'a>) -> Element<'a, Message> {
+                   .into()
+           }
+           
+          +/// The marks over a video that opens in the browser, as Discord's: play,
+          +/// and its page.
+          +fn page_badge<'a>(ctx: crate::ctx::Ctx<'a>) -> Element<'a, Message> {
+          +    container(
+          +        row![
+          +            ctx.look.glyph(Icon::PlayMark, 18, Color::WHITE),
+          +            ctx.look.glyph(Icon::Link, 20, Color::WHITE),
+          +        ]
+          +        .spacing(8)
+          +        .align_y(Alignment::Center),
+          +    )
+          +    .center_x(78)
+          +    .center_y(PLAY_BADGE)
+          +    .style(|_| rounded(crate::style::SMOKE, PLAY_BADGE / 2.0))
+          +    .into()
+          +}
+          +
+           /// A message's pictures laid out as its gallery ([`Gallery`]): each in
+           /// its cell with round corners, a spoiler covered until clicked; on the
+           /// message under the pointer, a Save button on each, and a star on a GIF
+          @@ -153,7 +170,7 @@ fn cells<'a>(
+                   } else if let Some(page) = page {
+                       let poster = mouse_area(stack![
+                           shot,
+          -                container(play_badge(ctx)).center(Length::Fill)
+          +                container(page_badge(ctx)).center(Length::Fill)
+                       ])
+                       .on_press(Message::Link(page.to_owned(), iced::Point::ORIGIN))
+                       .interaction(iced::mouse::Interaction::Pointer);
+          diff --git a/crates/yapfast-iced/src/message/embed.rs b/crates/yapfast-iced/src/message/embed.rs
+          index df8b18adb..9dfd6e559 100644
+          --- a/crates/yapfast-iced/src/message/embed.rs
+          +++ b/crates/yapfast-iced/src/message/embed.rs
+          @@ -10,7 +10,7 @@ use yapfast_core::chat::{self, ChatMessage, Placement};
+           use crate::{
+               app::Message,
+               controls,
+          -    fonts::{MEDIUM, REGULAR, SEMIBOLD},
+          +    fonts::{REGULAR, SEMIBOLD},
+               markdown::Look,
+               media::{self, Fit, Gallery, Shot},
+               pictures::Icon,
+          @@ -212,7 +212,7 @@ fn text_card<'a>(
+                           &embed.author,
+                           text(embed.author.as_str())
+                               .size(theme.type_size("names", 14.0))
+          -                    .font(theme.font("names", MEDIUM))
+          +                    .font(theme.font("names", SEMIBOLD))
+                               .color(theme.text),
+                       ),
+                   );
+          @@ -318,8 +318,8 @@ pub(crate) fn card_frame<'a>(
+                   .themes
+                   .content(&theme.id, ctx.layout.theme_content.contains(&theme.id))
+                   .is_some_and(|c| c.embeds == yapfast_core::themes::content::Follow::Theme);
+          -    // Discord's dark card has a 1px line round it, in a step above its
+          -    // ground, that its bar covers on the left.
+          +    // Discord's card has a 1px line round it, in a step above its ground,
+          +    // that its bar covers on the left.
+               let (stock_bar, stock_ground, line) = if theme.bonfire {
+                   (
+                       colour.map_or(hex(0x3a3a40), hex),
+          @@ -327,7 +327,14 @@ pub(crate) fn card_frame<'a>(
+                       Some(hex(0x313137)),
+                   )
+               } else {
+          -        (colour.map_or(theme.edge, hex), theme.sidebar, None)
+          +        // A step from the chat's ground towards its words, and a line one
+          +        // more on, as Discord's card in each of its appearances.
+          +        let step = |share| crate::theme::mix(theme.text, theme.chat, share);
+          +        (
+          +            colour.map_or(theme.edge, hex),
+          +            step(0.04),
+          +            Some(step(0.105)),
+          +        )
+               };
+               let bar_ink = if theme_embeds {
+                   theme.accent
+          diff --git a/crates/yapfast-iced/src/message/mod.rs b/crates/yapfast-iced/src/message/mod.rs
+          index e2705b36b..816aa2dd7 100644
+          --- a/crates/yapfast-iced/src/message/mod.rs
+          +++ b/crates/yapfast-iced/src/message/mod.rs
+          @@ -332,7 +332,7 @@ pub fn message_content<'a>(
+               if message.flags & LOADING != 0 {
+                   content = content.push(thinking(ctx, message));
+               }
+          -    if message.edited && message.notice.is_none() && !editing {
+          +    if message.edited && message.notice.is_none() && !editing && !look.body.marks_edit() {
+                   content = content.push(
+                       text(tr("(edited)"))
+                           .size(theme.type_size("small", 10.0))
+          diff --git a/crates/yapfast-iced/src/settings/catalog.rs b/crates/yapfast-iced/src/settings/catalog.rs
+          index dd5f507c1..dfa45c7e0 100644
+          --- a/crates/yapfast-iced/src/settings/catalog.rs
+          +++ b/crates/yapfast-iced/src/settings/catalog.rs
+          @@ -206,12 +206,12 @@ catalog! {
+                   later("Off, you join muted and unmute when you're ready."), "", "mute";
+               NoiseSuppression in Processing: later("Noise suppression"),
+                   later("Takes background noise out of your microphone."),
+          -        if Suppressor::choices().len() == 3 {
+          -            later("DeepFilterNet also takes out typing and other sudden noise. RNNoise uses less processing. Off sends your microphone as it is, for a quiet room. A call going on switches straight away.")
+          +        if Suppressor::choices().len() == 4 {
+          +            later("DeepFilterNet also takes out typing and other sudden noise. RNNoise uses less processing. WebRTC is the gentlest and leaves typing in. Off sends your microphone as it is, for a quiet room. A call going on switches straight away.")
+                   } else {
+                       ""
+                   },
+          -        "deepfilternet rnnoise krisp background";
+          +        "deepfilternet rnnoise webrtc krisp background";
+               NoiseStrength in Processing: later("Noise suppression strength"),
+                   later("How much of the noise it takes out."),
+                   later("Full takes out the most noise, but can cut off giggles and breathy laughs. Medium and Light leave a little of the room's sound in, which can sound more natural, and let a little more noise through."),
+          diff --git a/crates/yapfast-iced/src/settings/pages/sounds.rs b/crates/yapfast-iced/src/settings/pages/sounds.rs
+          index 52ce344af..562b2c08b 100644
+          --- a/crates/yapfast-iced/src/settings/pages/sounds.rs
+          +++ b/crates/yapfast-iced/src/settings/pages/sounds.rs
+          @@ -376,6 +376,7 @@ impl<'a> Page<'a> {
+                           }
+                       }
+                       for (index, (&name, sound)) in SOUND_NAMES.iter().zip(Sound::ALL).enumerate() {
+          +                let name = tr(name);
+                           let label: Element<'_, Message> = if voice.adjust_each_sound {
+                               let value = u32::from(voice.each_volume(sound));
+                               slider(name, value, 100, move |value| {
+          @@ -580,7 +581,7 @@ impl<'a> Page<'a> {
+                           })
+                       },
+                   )
+          -        .width(136.0)
+          +        .width(168.0)
+                   .enabled(can_change)
+                   .view(look);
+                   let mut actions = row![].spacing(4).align_y(Alignment::Center);
+          diff --git a/crates/yapfast-iced/src/settings/voice.rs b/crates/yapfast-iced/src/settings/voice.rs
+          index 7c7d2809d..7946a6d93 100644
+          --- a/crates/yapfast-iced/src/settings/voice.rs
+          +++ b/crates/yapfast-iced/src/settings/voice.rs
+          @@ -596,7 +596,8 @@ impl<'a> Page<'a> {
+                                   .off(rests)
+                                   .end(self.end_choice(
+                                       Drop::NoiseSuppression,
+          -                            &["DeepFilterNet", "RNNoise", tr("Off")][3 - SUPPRESSORS.len()..],
+          +                            &["DeepFilterNet", "RNNoise", "WebRTC", tr("Off")]
+          +                                [4 - SUPPRESSORS.len()..],
+                                       noise,
+                                       super::END,
+                                       processed,
+          diff --git a/crates/yapfast-iced/src/sidebar/channels.rs b/crates/yapfast-iced/src/sidebar/channels.rs
+          index effefc252..86f66a1cb 100644
+          --- a/crates/yapfast-iced/src/sidebar/channels.rs
+          +++ b/crates/yapfast-iced/src/sidebar/channels.rs
+          @@ -939,7 +939,7 @@ impl<'a> super::View<'a> {
+                       ..Padding::ZERO
+                   });
+                   // The call this account is in shows who speaks, in the call's
+          -        // order: this account first.
+          +        // order: those who share their screen first.
+                   let voice = &self.cx.state.voice;
+                   let call = voice.active() && voice.room.as_deref() == Some(room.id.as_str());
+                   let mut listed: Vec<_> = room
+          @@ -1056,7 +1056,9 @@ impl<'a> super::View<'a> {
+                       face = face.push(text(prefix.to_owned()).size(icon_size).color(colour));
+                   }
+                   if !room.thread {
+          -            let stock_icon = if room.selected {
+          +            let stock_icon = if room.voice && room.started.is_some() {
+          +                theme.live
+          +            } else if room.selected {
+                           theme.channel_white
+                       } else if room.unread {
+                           theme.secondary
+          @@ -1175,8 +1177,8 @@ impl<'a> super::View<'a> {
+                       face = face.push(
+                           text(lasted)
+                               .size(theme.type_size("small", 12.0))
+          -                    .font(theme.font("small", crate::fonts::REGULAR))
+          -                    .color(theme.muted),
+          +                    .font(theme.font("small", crate::fonts::MEDIUM))
+          +                    .color(theme.live),
+                       );
+                   }
+                   if let Some(limit) = limit {
+          diff --git a/crates/yapfast-iced/src/sidebar/mod.rs b/crates/yapfast-iced/src/sidebar/mod.rs
+          index 9812205f4..bef701f74 100644
+          --- a/crates/yapfast-iced/src/sidebar/mod.rs
+          +++ b/crates/yapfast-iced/src/sidebar/mod.rs
+          @@ -307,10 +307,10 @@ const BOOST_PINK: Color = Color {
+               b: 0xfa as f32 / 255.0,
+               a: 1.0,
+           };
+          -/// The Events and Server Boosts rows: 8 px over and under them, 38 px
+          +/// The Events and Server Boosts rows: 8 px over and under them, 34 px
+           /// apart as channel rows are, then the line under them.
+           const LINKS_PAD: f32 = 8.0;
+          -const LINKS_GAP: f32 = 6.0;
+          +const LINKS_GAP: f32 = GAP;
+           
+           /// How tall a server's Events and Server Boosts rows are, with the line
+           /// under them: none where neither shows.
+          diff --git a/crates/yapfast-iced/src/tests/threads.rs b/crates/yapfast-iced/src/tests/threads.rs
+          index 615ef1140..41bd341ca 100644
+          --- a/crates/yapfast-iced/src/tests/threads.rs
+          +++ b/crates/yapfast-iced/src/tests/threads.rs
+          @@ -442,6 +442,37 @@ fn a_pictures_menu_in_the_thread_beside_opens_with_its_messages_rows() {
+               );
+           }
+           
+          +#[test]
+          +fn a_chosen_file_too_large_gets_the_card_and_stays_out() {
+          +    use crate::uploads::Event;
+          +    let (mut app, folder) = thread_beside();
+          +    change(&mut app, |state| {
+          +        state.preview = false;
+          +        state.trusted = true;
+          +        for room in &mut state.rooms {
+          +            Arc::make_mut(room).upload_limit = 1024 * 1024;
+          +        }
+          +    });
+          +    let archive = folder.path().join("mods.zip");
+          +    let file = std::fs::File::create(&archive).expect("a file");
+          +    file.set_len(2 * 1024 * 1024).expect("its size");
+          +    for event in [
+          +        Event::Chosen(vec![archive.clone()]),
+          +        Event::ChosenAside(vec![archive.clone()]),
+          +    ] {
+          +        let _ = crate::uploads::update(&mut app, event);
+          +        let (title, help) = app.uploads.drop.refusal.take().expect("the card");
+          +        assert_eq!(title, "Your files are too powerful");
+          +        assert_eq!(help, "Max file size is 1.00 MB please.");
+          +        assert!(app.client.state().staged().is_empty());
+          +        assert!(app.client.state().aside_staged().is_empty());
+          +    }
+          +    file.set_len(1024).expect("its size");
+          +    let _ = crate::uploads::update(&mut app, Event::Chosen(vec![archive]));
+          +    assert!(app.uploads.drop.refusal.is_none());
+          +    assert_eq!(app.client.state().staged().len(), 1);
+          +}
+          +
+           #[test]
+           fn a_sent_threads_picture_lets_go_of_its_preview_beside_a_channels_file() {
+               use crate::uploads::Event;
+          diff --git a/crates/yapfast-iced/src/theme_effects.rs b/crates/yapfast-iced/src/theme_effects.rs
+          index 57ad0108f..0684da2fb 100644
+          --- a/crates/yapfast-iced/src/theme_effects.rs
+          +++ b/crates/yapfast-iced/src/theme_effects.rs
+          @@ -110,16 +110,12 @@ pub fn label<'a>(
+               font: Font,
+               ink: Color,
+           ) -> Element<'a, Message> {
+          -    // The stock look draws the line as main does: plain text, never cut.
+          -    if !ctx.look.theme.packaged() {
+          -        return iced::widget::text(words.into())
+          -            .size(size)
+          -            .font(font)
+          -            .color(ink)
+          -            .wrapping(iced::widget::text::Wrapping::None)
+          -            .into();
+          -    }
+          -    let light = text_light(ctx, role);
+          +    // The stock look has no light of its own.
+          +    let light = if ctx.look.theme.packaged() {
+          +        text_light(ctx, role)
+          +    } else {
+          +        Default::default()
+          +    };
+               crate::elide::elide(words.into())
+                   .size(size)
+                   .font(font)
+          diff --git a/crates/yapfast-iced/src/timeline/rows.rs b/crates/yapfast-iced/src/timeline/rows.rs
+          index 7fb7a3144..a1597b893 100644
+          --- a/crates/yapfast-iced/src/timeline/rows.rs
+          +++ b/crates/yapfast-iced/src/timeline/rows.rs
+          @@ -271,7 +271,7 @@ impl GroupEnds for Vec<RowLook> {
+           }
+           
+           /// Whether [`body_of`] lays two forms of a message out the same: its text,
+          -/// mentions, emoji, embeds' and cards' text. A notice's words name people,
+          +/// whether it was edited, mentions, emoji, embeds' and cards' text. A notice's words name people,
+           /// so a notice is the same only when it's equal.
+           pub fn same_text(a: &ChatMessage, b: &ChatMessage) -> bool {
+               if a.notice.is_some() || b.notice.is_some() {
+          @@ -280,6 +280,7 @@ pub fn same_text(a: &ChatMessage, b: &ChatMessage) -> bool {
+               a.item == b.item
+                   && a.formatted == b.formatted
+                   && a.body == b.body
+          +        && a.edited == b.edited
+                   && a.mentions == b.mentions
+                   && a.emoji == b.emoji
+                   && a.reply.as_ref().map(|reply| reply.body.as_str())
+          @@ -327,7 +328,7 @@ pub fn body_of(
+                       );
+                       std::borrow::Cow::Owned(all)
+                   };
+          -    let body = if let Some(notice) = &message.notice {
+          +    let mut body = if let Some(notice) = &message.notice {
+                   markdown::notice(message, notice, text, muted)
+               } else if !message.formatted {
+                   let mut body = markdown::plain(&source);
+          @@ -352,6 +353,7 @@ pub fn body_of(
+                   markdown::mark(&mut body, &marks, &message.item, &revealed);
+                   body
+               };
+          +    body.edited = message.edited && message.notice.is_none();
+               // A pin or search result must not give away a link the message still
+               // covers. Its preview can show once the link is revealed in the timeline.
+               let embeds = if marks.hide_embeds
+          diff --git a/crates/yapfast-iced/src/uploads.rs b/crates/yapfast-iced/src/uploads.rs
+          index cb092a498..161095c28 100644
+          --- a/crates/yapfast-iced/src/uploads.rs
+          +++ b/crates/yapfast-iced/src/uploads.rs
+          @@ -169,6 +169,10 @@ pub fn update(app: &mut App, event: Event) -> Task<Message> {
+               match event {
+                   Event::Attach => attach(app),
+                   Event::Chosen(files) => {
+          +            // As a drop, all of them or none, and why.
+          +            if refused(app, Place::Channel, &files) {
+          +                return Task::none();
+          +            }
+                       app.client.dispatch(Action::Stage(files));
+                       Task::batch([app.sync(), crate::composer::refocus(app)])
+                   }
+          @@ -190,6 +194,8 @@ pub fn update(app: &mut App, event: Event) -> Task<Message> {
+                           iced::widget::operation::focus(crate::thread::field_id(which)),
+                       ])
+                   }
+          +        Event::ChosenFirst(ref files) if refused(app, Place::First, files) => Task::none(),
+          +        Event::ChosenAside(ref files) if refused(app, Place::Aside, files) => Task::none(),
+                   Event::Clipboard(Writing::NewThread, Some(files)) | Event::ChosenFirst(files) => {
+                       if !files.is_empty() {
+                           app.client.dispatch(Action::StageFirst(files));
+          @@ -283,6 +289,25 @@ pub fn update(app: &mut App, event: Event) -> Task<Message> {
+               }
+           }
+           
+          +/// Whether files chosen in the dialog can't go: Discord's card then says why,
+          +/// as it does of a drop, where a line over the conversation went unseen.
+          +fn refused(app: &mut App, place: Place, files: &[PathBuf]) -> bool {
+          +    if files.is_empty() {
+          +        return false;
+          +    }
+          +    let state = app.client.state();
+          +    let refusal = match place {
+          +        Place::Channel => state.drop_refusal(files),
+          +        Place::Aside => state.aside_drop_refusal(files),
+          +        Place::First => state.first_drop_refusal(files),
+          +    };
+          +    let Some(refusal) = refusal else {
+          +        return false;
+          +    };
+          +    app.uploads.drop.refusal = Some((refusal.title().to_owned(), refusal.help()));
+          +    true
+          +}
+          +
+           /// The files of a drop go with the next message, all of them, or none
+           /// and why, as in Discord's client.
+           fn dropped(app: &mut App) -> Task<Message> {
+          diff --git a/crates/yapfast-iced/src/video.rs b/crates/yapfast-iced/src/video.rs
+          index d1026cfa0..4fd113646 100644
+          --- a/crates/yapfast-iced/src/video.rs
+          +++ b/crates/yapfast-iced/src/video.rs
+          @@ -398,6 +398,9 @@ fn draw(draw: &mut iced_tiny_skia::video::Draw<'_>) -> bool {
+           pub struct Sources {
+               pub feeds: Vec<(String, Feed)>,
+               pub mapped: Vec<(String, Arc<Frames>)>,
+          +    /// What isn't in sight but may be again, by key: its last frame is
+          +    /// kept, to show until a new one comes.
+          +    pub hidden: Vec<String>,
+           }
+           
+           impl Sources {
+          @@ -473,6 +476,7 @@ impl Shared {
+                   self.newest.lock().expect("video frames").retain(|key, _| {
+                       sources.feeds.iter().any(|(id, _)| id == key)
+                           || sources.mapped.iter().any(|(id, _)| id == key)
+          +                || sources.hidden.contains(key)
+                   });
+                   let mut current = self.sources.lock().expect("video sources");
+                   if current.same(&sources) {
+          diff --git a/crates/yapfast-plugin-api/src/call.rs b/crates/yapfast-plugin-api/src/call.rs
+          index abdabd235..65628d726 100644
+          --- a/crates/yapfast-plugin-api/src/call.rs
+          +++ b/crates/yapfast-plugin-api/src/call.rs
+          @@ -1764,7 +1764,7 @@ impl VoiceSet {
+               /// The loudest a volume goes, as the page's sliders do.
+               pub const MAX_VOLUME: u8 = 200;
+               /// The noise suppressors, by the names `noise_suppression` takes.
+          -    pub const SUPPRESSORS: [&str; 3] = ["deepfilternet", "rnnoise", "off"];
+          +    pub const SUPPRESSORS: [&str; 4] = ["deepfilternet", "rnnoise", "webrtc", "off"];
+           
+               /// What's wrong with it, if anything.
+               pub fn check(&self) -> Result<(), String> {
+          diff --git a/docs/discord/go-live.md b/docs/discord/go-live.md
+          index 22bb6f74d..02bb18256 100644
+          --- a/docs/discord/go-live.md
+          +++ b/docs/discord/go-live.md
+          @@ -38,13 +38,12 @@ shows in a corner, as Discord's picture in picture does
+           The window looks for a watched stream's pictures only while its tile is in
+           sight on the stage, or it's the corner's: one scrolled away, hidden under
+           Hide Members, beside another tile full screen, or off screen gets no
+          -pictures made. After five seconds of that its worker stops decoding as
+          -well, and when the stream shows again it asks for a keyframe (`REST_AFTER`
+          -in `stream_worker`) and decodes from it. Discord's client receives a
+          +pictures made. Its worker goes on decoding, so the stream shows at once when
+          +it's back in sight, without waiting for a keyframe, and its last picture is
+          +kept until then. Discord's client receives a
+           watched stream's video while its window shows, wherever its tile is, and
+           stops all video after the window has been hidden for 30 seconds
+          -(`WindowVisibilityVideoManager`); Yapfast saves the decoding sooner, at
+          -the cost of a keyframe when a stream comes back into sight.
+          +(`WindowVisibilityVideoManager`).
+           
+           STREAM_CREATE and STREAM_UPDATE name a stream's
+           viewers in `viewer_ids`; Yapfast keeps them for the stream it shares and those
+          diff --git a/docs/plugins/abi.md b/docs/plugins/abi.md
+          index b770dc342..696f6c376 100644
+          --- a/docs/plugins/abi.md
+          +++ b/docs/plugins/abi.md
+          @@ -793,7 +793,7 @@ answer says the voice was asked to speak, not that it finished.
+           | Call | Payload | Answer | Needs |
+           | --- | --- | --- | --- |
+           | `voice.state` | none | `VoiceView`, or `null` outside a call | `voice.read` |
+          -| `voice.settings` | none | `{ input_volume, output_volume, microphone?, speaker?, microphones: [{ id, name }], speakers: [{ id, name }], noise_suppression }`: volumes 0 to 200 as the Voice & video page's sliders, `noise_suppression` one of `deepfilternet`, `rnnoise`, `off` | `voice.read` |
+          +| `voice.settings` | none | `{ input_volume, output_volume, microphone?, speaker?, microphones: [{ id, name }], speakers: [{ id, name }], noise_suppression }`: volumes 0 to 200 as the Voice & video page's sliders, `noise_suppression` one of `deepfilternet`, `rnnoise`, `webrtc`, `off` | `voice.read` |
+           | `voice.join` | `{ room, video? }` | `true`: the call is joining, as a click on a voice channel or a DM's call button does, with the camera on once connected for `video`; in another call already, the person is asked to switch. An error for a room with no call to join now | `voice.control`, and a recent click; `video` needs `voice.camera` too, asked about the first time |
+           | `voice.leave` | none | `true`, or `false` outside a call | `voice.control` |
+           | `voice.set` | any of `{ input_volume?, output_volume?, microphone?, speaker?, noise_suppression?, muted?, deafened? }`, a device by an id from `voice.settings`; `muted` and `deafened` are this account's own Mute and Deafen buttons (unmuting undeafens, deafening mutes, each with its sound in a call), in or out of a call | `true`: changed as the person changing it on the page would, kept for next time, shown on the page | `voice.control` |
+          diff --git a/src/desktop.rs b/src/desktop.rs
+          index cb00b288b..fc712e285 100644
+          --- a/src/desktop.rs
+          +++ b/src/desktop.rs
+          @@ -367,11 +367,9 @@ impl yapfast_iced::Desktop for Shell {
+                   unread: u8,
+               ) {
+                   if let Some(window) = win32(window) {
+          -            crate::icon::set_on(
+          -                window,
+          -                &Artwork::load(root, IconTarget::Application, choice),
+          -                unread,
+          -            );
+          +            let artwork = Artwork::load(root, IconTarget::Application, choice);
+          +            crate::taskbar_identity::set(window);
+          +            crate::icon::set_on(window, artwork, unread);
+                   }
+               }
+           
+          diff --git a/src/icon.rs b/src/icon.rs
+          index 6f2ee2a9d..faf82538b 100644
+          --- a/src/icon.rs
+          +++ b/src/icon.rs
+          @@ -283,6 +283,53 @@ fn rgba(image: RgbaImage) -> Rgba {
+               }
+           }
+           
+          +/// A picture of `size` pixels a side with an unread count over its top
+          +/// right corner, in a gap cut around it so it reads on any colour.
+          +#[cfg(any(windows, test))]
+          +fn counted(base: Rgba, size: u32, count: u8) -> Option<Rgba> {
+          +    // Stroked digits stay readable at small sizes and need no font.
+          +    const DIGITS: [&str; 9] = [
+          +        "M2 4L7 0V16M3 16H11",
+          +        "M1 4Q1 0 6 0Q11 0 11 5Q11 8 1 16H11",
+          +        "M1 2Q3 0 6 0Q11 0 11 4Q11 8 6 8Q11 8 11 12Q11 16 6 16Q2 16 1 14",
+          +        "M8 0L1 11H11M8 0V16",
+          +        "M11 0H2L1 8Q11 5 11 12Q11 16 6 16Q2 16 1 14",
+          +        "M10 1Q1 -2 1 10Q1 16 6 16Q11 16 11 11Q11 7 6 7Q3 7 1 10",
+          +        "M1 0H11L4 16",
+          +        "M6 8C-1 8 -1 0 6 0S13 8 6 8C-1 8 -1 16 6 16S13 8 6 8Z",
+          +        "M2 15Q11 19 11 6Q11 0 6 0Q1 0 1 5Q1 10 6 10Q9 10 11 7",
+          +    ];
+          +    let digit = DIGITS[usize::from(count.min(9) - 1)];
+          +    let (left, x, plus) = if count > 9 {
+          +        (47, 52.0, "M16 8H27M21.5 2.5V13.5")
+          +    } else {
+          +        (57, 66.5, "")
+          +    };
+          +    let shape = format!(
+          +        r#"<rect x="{left}" y="12" width="{}" height="31" rx="15.5""#,
+          +        90 - left
+          +    );
+          +    let draw = |inside: String| {
+          +        let svg = format!(
+          +            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 12 78 78">{inside}</svg>"#
+          +        );
+          +        let drawn = rasterize(svg.as_bytes(), size)?;
+          +        RgbaImage::from_raw(drawn.width, drawn.height, drawn.pixels)
+          +    };
+          +    let gap = draw(format!(
+          +        r##"{shape} fill="#fff" stroke="#fff" stroke-width="6"/>"##
+          +    ))?;
+          +    let badge = draw(format!(
+          +        r##"{shape} fill="#d12c43"/><path transform="translate({x} 18) scale(1.18)" d="{digit}{plus}" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>"##
+          +    ))?;
+          +    let mut picture = RgbaImage::from_raw(base.width, base.height, base.pixels)?;
+          +    for (pixel, gap) in picture.pixels_mut().zip(gap.pixels()) {
+          +        pixel[3] = (u16::from(pixel[3]) * u16::from(255 - gap[3]) / 255) as u8;
+          +    }
+          +    imageops::overlay(&mut picture, &badge, 0, 0);
+          +    Some(rgba(picture))
+          +}
+          +
+           /// An SVG drawn `size` pixels across its wider side, with resvg.
+           #[cfg(any(target_os = "linux", target_os = "macos", windows, test))]
+           pub fn rasterize(svg: &[u8], size: u32) -> Option<Rgba> {
+          @@ -385,22 +432,29 @@ impl Drop for NativeIcon {
+               }
+           }
+           
+          +/// What a window shows: its icons, and the taskbar's with a count on it.
+           #[cfg(windows)]
+          -type WindowIcons = [NativeIcon; 2];
+          +struct WindowIcons {
+          +    small: NativeIcon,
+          +    big: NativeIcon,
+          +    artwork: Artwork,
+          +    counted: Option<NativeIcon>,
+          +}
+           #[cfg(windows)]
+           const ICON_PROPERTY: windows_sys::core::PCWSTR = windows_sys::w!("YapfastWindowIcons");
+           
+           /// Gives the running window its own icons at the Windows title bar and
+           /// taskbar sizes. The window owns both until they are replaced or it closes.
+           #[cfg(windows)]
+          -pub fn set_on(window: windows_sys::Win32::Foundation::HWND, artwork: &Artwork, unread: u8) {
+          +pub fn set_on(window: windows_sys::Win32::Foundation::HWND, artwork: Artwork, unread: u8) {
+               use windows_sys::Win32::{
+                   Foundation::{HWND, LPARAM, LRESULT, WPARAM},
+                   UI::{
+                       Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
+                       WindowsAndMessaging::{
+          -                GetPropW, GetSystemMetrics, ICON_SMALL, RemovePropW, SM_CXICON, SM_CXSMICON,
+          -                SendMessageW, SetPropW, WM_NCDESTROY, WM_SETICON,
+          +                GWL_STYLE, GetPropW, GetSystemMetrics, GetWindowLongW, ICON_SMALL, RemovePropW,
+          +                SM_CXICON, SM_CXSMICON, SendMessageW, SetPropW, WM_DESTROY, WM_NCCALCSIZE,
+          +                WM_NCDESTROY, WM_SETICON, WS_CAPTION,
+                       },
+                   },
+               };
+          @@ -418,6 +472,19 @@ pub fn set_on(window: windows_sys::Win32::Foundation::HWND, artwork: &Artwork, u
+                   // SAFETY: the subclass runs on the window's thread. On destruction
+                   // its property owns the box installed by set_on.
+                   unsafe {
+          +            // winit keeps a maximized window without the desktop's frame to
+          +            // the monitor's work area, and still does once it's full screen,
+          +            // which left the taskbar's strip black. Only full screen takes
+          +            // the caption's style away: all of that window is content.
+          +            if message == WM_NCCALCSIZE
+          +                && wparam != 0
+          +                && GetWindowLongW(window, GWL_STYLE) as u32 & WS_CAPTION == 0
+          +            {
+          +                return 0;
+          +            }
+          +            if message == WM_DESTROY {
+          +                crate::taskbar_identity::clear(window);
+          +            }
+                       if message == WM_NCDESTROY {
+                           RemoveWindowSubclass(window, Some(dispose), id);
+                           let icons = RemovePropW(window, ICON_PROPERTY).cast::<WindowIcons>();
+          @@ -434,7 +501,7 @@ pub fn set_on(window: windows_sys::Win32::Foundation::HWND, artwork: &Artwork, u
+               let load = |metric| {
+                   // SAFETY: the metric has no pointer arguments and is a system icon size.
+                   let size = unsafe { GetSystemMetrics(metric) }.clamp(16, ICON_SIZE as i32);
+          -        if matches!(artwork, Artwork::Default)
+          +        if matches!(&artwork, Artwork::Default)
+                       && let Some(icon) = NativeIcon::from_resource(size)
+                   {
+                       return Some(icon);
+          @@ -445,7 +512,12 @@ pub fn set_on(window: windows_sys::Win32::Foundation::HWND, artwork: &Artwork, u
+                   return;
+               };
+               let small_handle = small.0;
+          -    let icons = Box::into_raw(Box::new([small, big]));
+          +    let icons = Box::into_raw(Box::new(WindowIcons {
+          +        small,
+          +        big,
+          +        artwork,
+          +        counted: None,
+          +    }));
+               // SAFETY: the caller owns the live window on this thread. The subclass
+               // releases its icon property on destruction. Only the previous box can
+               // be released after replacing the icons.
+          @@ -472,37 +544,32 @@ pub fn set_on(window: windows_sys::Win32::Foundation::HWND, artwork: &Artwork, u
+           
+           #[cfg(windows)]
+           pub fn set_taskbar(window: windows_sys::Win32::Foundation::HWND, unread: u8) {
+          -    use std::{mem::ManuallyDrop, sync::OnceLock};
+               use windows_sys::Win32::UI::WindowsAndMessaging::{
+                   GetPropW, GetSystemMetrics, ICON_BIG, SM_CXICON, SendMessageW, WM_SETICON,
+               };
+           
+          -    static BADGES: [OnceLock<isize>; 10] = [const { OnceLock::new() }; 10];
+          -    // SAFETY: calls for this window run on its owning thread. Its icon
+          -    // property, when present, is the box installed by set_on.
+          -    let base = unsafe {
+          +    // SAFETY: calls for this window run on its owning thread, one at a time.
+          +    // Its icon property, when present, is the box installed by set_on.
+          +    let Some(icons) = (unsafe {
+                   GetPropW(window, ICON_PROPERTY)
+                       .cast::<WindowIcons>()
+          -            .as_ref()
+          -    }
+          -    .map_or(0, |icons| icons[1].0 as isize);
+          -    let icon = if unread == 0 {
+          -        base
+          -    } else {
+          -        let badge = *BADGES[usize::from(unread.min(10) - 1)].get_or_init(|| {
+          -            // SAFETY: the metric has no pointer arguments.
+          -            let size = unsafe { GetSystemMetrics(SM_CXICON) }.clamp(16, ICON_SIZE as i32);
+          -            crate::tray::taskbar_badge(size as u32, unread)
+          -                .and_then(NativeIcon::from_rgba)
+          -                .map_or(0, |icon| ManuallyDrop::new(icon).0 as isize)
+          -        });
+          -        if badge == 0 { base } else { badge }
+          +            .as_mut()
+          +    }) else {
+          +        return;
+               };
+          -    if icon != 0 {
+          -        // SAFETY: the window is live and the icon is owned by its property
+          -        // or held in the process-lifetime badge cache.
+          -        unsafe { SendMessageW(window, WM_SETICON, ICON_BIG as usize, icon) };
+          -    }
+          +    let counted = (unread > 0)
+          +        .then(|| {
+          +            // SAFETY: the metric has no pointer arguments.
+          +            let size = unsafe { GetSystemMetrics(SM_CXICON) }.clamp(16, ICON_SIZE as i32) as u32;
+          +            NativeIcon::from_rgba(counted(icons.artwork.window(size)?, size, unread)?)
+          +        })
+          +        .flatten();
+          +    let icon = counted.as_ref().map_or(icons.big.0, |icon| icon.0);
+          +    // SAFETY: the window is live, and its property owns the icon until the
+          +    // next one took its place.
+          +    unsafe { SendMessageW(window, WM_SETICON, ICON_BIG as usize, icon as isize) };
+          +    // The one shown before goes only now.
+          +    icons.counted = counted;
+           }
+           
+           #[cfg(test)]
+          @@ -631,4 +698,30 @@ mod tests {
+                           .any(|pixel| red(pixel))
+                   );
+               }
+          +
+          +    #[test]
+          +    fn a_count_goes_over_the_chosen_icon() {
+          +        let nord = theme::find("nord").unwrap();
+          +        let mut custom = RgbaImage::from_pixel(256, 256, image::Rgba([40, 180, 60, 255]));
+          +        custom.put_pixel(0, 0, image::Rgba([40, 180, 60, 255]));
+          +        for artwork in [
+          +            Artwork::Default,
+          +            Artwork::Theme(&nord.theme),
+          +            Artwork::Custom(custom),
+          +        ] {
+          +            for count in [1, 9, 10] {
+          +                let plain = artwork.window(64).unwrap();
+          +                let shown = counted(artwork.window(64).unwrap(), 64, count).unwrap();
+          +                assert_eq!((shown.width, shown.height), (64, 64));
+          +                let red = |picture: &Rgba| {
+          +                    let pixels = picture.pixels.as_chunks::<4>().0;
+          +                    pixels.contains(&[0xd1, 0x2c, 0x43, 255])
+          +                };
+          +                assert!(!red(&plain) && red(&shown));
+          +                // The lower half, away from the count, stays as it was.
+          +                let half = plain.pixels.len() / 2 + 64 * 4 * 8;
+          +                assert_eq!(plain.pixels[half..], shown.pixels[half..]);
+          +            }
+          +        }
+          +    }
+           }
+          diff --git a/src/main.rs b/src/main.rs
+          index 749c50bb7..e59d97612 100644
+          --- a/src/main.rs
+          +++ b/src/main.rs
+          @@ -44,6 +44,8 @@ mod taskbar;
+           /// icon; keybinds' portal session goes by it too.
+           #[cfg(feature = "desktop")]
+           pub const APP_ID: &str = "io.github.yapfast.Yapfast";
+          +#[cfg(all(windows, feature = "desktop"))]
+          +mod taskbar_identity;
+           #[cfg(feature = "desktop")]
+           mod tray;
+           #[cfg(feature = "desktop")]
+          diff --git a/src/taskbar_identity.rs b/src/taskbar_identity.rs
+          new file mode 100644
+          index 000000000..2f0d3e5f0
+          --- /dev/null
+          +++ b/src/taskbar_identity.rs
+          @@ -0,0 +1,69 @@
+          +//! Yapfast's windows under a taskbar identity of their own.
+          +//!
+          +//! Windows matches a window to the Start menu shortcut with its program's
+          +//! identity, and shows that shortcut's icon on the taskbar in place of the
+          +//! window's: neither the icon chosen in Settings nor its unread count
+          +//! showed. No shortcut has this identity, so the window's own icon stays.
+          +use std::mem::ManuallyDrop;
+          +
+          +use ::windows::{
+          +    Win32::{
+          +        Foundation::HWND,
+          +        Storage::EnhancedStorage::PKEY_AppUserModel_ID,
+          +        System::{
+          +            Com::StructuredStorage::{
+          +                PROPVARIANT, PROPVARIANT_0, PROPVARIANT_0_0, PROPVARIANT_0_0_0,
+          +            },
+          +            Variant::VT_LPWSTR,
+          +        },
+          +        UI::Shell::{
+          +            PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow},
+          +            SHStrDupW,
+          +        },
+          +    },
+          +    core::{PCWSTR, Result, w},
+          +};
+          +
+          +/// Differs from [`crate::APP_ID`], which the shortcut and notifications
+          +/// have.
+          +const ID: PCWSTR = w!("io.github.yapfast.Yapfast.Window");
+          +
+          +pub fn set(window: windows_sys::Win32::Foundation::HWND) {
+          +    if let Err(error) = text(ID).and_then(|id| put(window, &id)) {
+          +        tracing::warn!(?error, "could not give the window its taskbar identity");
+          +    }
+          +}
+          +
+          +/// Takes the identity off a window about to close, as Windows asks, so it
+          +/// lets go of what it kept for it.
+          +pub fn clear(window: windows_sys::Win32::Foundation::HWND) {
+          +    put(window, &PROPVARIANT::default()).ok();
+          +}
+          +
+          +fn put(window: windows_sys::Win32::Foundation::HWND, id: &PROPVARIANT) -> Result<()> {
+          +    // SAFETY: the window is this thread's own and alive, and the store
+          +    // copies the key and the value during the call.
+          +    unsafe {
+          +        let store: IPropertyStore = SHGetPropertyStoreForWindow(HWND(window))?;
+          +        store.SetValue(&PKEY_AppUserModel_ID, id)
+          +    }
+          +}
+          +
+          +/// `text` as the kind of string the property holds; the crate's own
+          +/// conversion makes another kind.
+          +fn text(text: PCWSTR) -> Result<PROPVARIANT> {
+          +    // SAFETY: the text ends in a zero, and the copy is from the allocator
+          +    // that dropping a PROPVARIANT frees with.
+          +    let copy = unsafe { SHStrDupW(text) }?;
+          +    Ok(PROPVARIANT {
+          +        Anonymous: PROPVARIANT_0 {
+          +            Anonymous: ManuallyDrop::new(PROPVARIANT_0_0 {
+          +                vt: VT_LPWSTR,
+          +                wReserved1: 0,
+          +                wReserved2: 0,
+          +                wReserved3: 0,
+          +                Anonymous: PROPVARIANT_0_0_0 { pwszVal: copy },
+          +            }),
+          +        },
+          +    })
+          +}
+          diff --git a/src/tray.rs b/src/tray.rs
+          index a9739e828..13d94280d 100644
+          --- a/src/tray.rs
+          +++ b/src/tray.rs
+          @@ -132,41 +132,6 @@ impl Tray {
+               }
+           }
+           
+          -/// Yapfast's logo with the Windows taskbar count cut into its corner.
+          -#[cfg(windows)]
+          -pub(crate) fn taskbar_badge(size: u32, count: u8) -> Option<crate::icon::Rgba> {
+          -    let svg = include_str!("../assets/icons/ui/logo.svg").replacen(
+          -        r##"fill="#fff" mask"##,
+          -        r##"fill="#ffbf47" mask"##,
+          -        1,
+          -    );
+          -    // Stroked digits stay readable at small sizes and need no font.
+          -    const DIGITS: [&str; 9] = [
+          -        "M2 4L7 0V16M3 16H11",
+          -        "M1 4Q1 0 6 0Q11 0 11 5Q11 8 1 16H11",
+          -        "M1 2Q3 0 6 0Q11 0 11 4Q11 8 6 8Q11 8 11 12Q11 16 6 16Q2 16 1 14",
+          -        "M8 0L1 11H11M8 0V16",
+          -        "M11 0H2L1 8Q11 5 11 12Q11 16 6 16Q2 16 1 14",
+          -        "M10 1Q1 -2 1 10Q1 16 6 16Q11 16 11 11Q11 7 6 7Q3 7 1 10",
+          -        "M1 0H11L4 16",
+          -        "M6 8C-1 8 -1 0 6 0S13 8 6 8C-1 8 -1 16 6 16S13 8 6 8Z",
+          -        "M2 15Q11 19 11 6Q11 0 6 0Q1 0 1 5Q1 10 6 10Q9 10 11 7",
+          -    ];
+          -    let digit = DIGITS[usize::from(count.min(9) - 1)];
+          -    let (left, x, plus) = if count > 9 {
+          -        (47, 52.0, "M16 8H27M21.5 2.5V13.5")
+          -    } else {
+          -        (57, 66.5, "")
+          -    };
+          -    let badge = format!(
+          -        r#"<rect x="{left}" y="12" width="{}" height="31" rx="15.5""#,
+          -        90 - left
+          -    );
+          -    let svg = svg.replacen("</mask>", &format!(r##"{badge} stroke="#000" stroke-width="6"/></mask>"##), 1)
+          -        .replacen("</svg>", &format!(r##"{badge} fill="#d12c43"/><path transform="translate({x} 18) scale(1.18)" d="{digit}{plus}" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>"##), 1);
+          -    crate::icon::rasterize(svg.as_bytes(), size)
+          -}
+          -
+           #[cfg(target_os = "linux")]
+           use linux as platform;
+           #[cfg(target_os = "macos")]
+          diff --git a/vendor/webrtc-sys/include/livekit/apm.h b/vendor/webrtc-sys/include/livekit/apm.h
+          index 139061671..963725031 100644
+          --- a/vendor/webrtc-sys/include/livekit/apm.h
+          +++ b/vendor/webrtc-sys/include/livekit/apm.h
+          @@ -31,6 +31,9 @@ struct AudioProcessingConfig {
+             bool gain_controller_enabled;
+             bool high_pass_filter_enabled;
+             bool noise_suppression_enabled;
+          +  webrtc::AudioProcessing::Config::NoiseSuppression::Level
+          +      noise_suppression_level =
+          +          webrtc::AudioProcessing::Config::NoiseSuppression::kModerate;
+           
+             webrtc::AudioProcessing::Config ToWebrtcConfig() const {
+               webrtc::AudioProcessing::Config config;
+          @@ -39,6 +42,7 @@ struct AudioProcessingConfig {
+               config.gain_controller2.adaptive_digital.enabled = gain_controller_enabled;
+               config.high_pass_filter.enabled = high_pass_filter_enabled;
+               config.noise_suppression.enabled = noise_suppression_enabled;
+          +    config.noise_suppression.level = noise_suppression_level;
+               return config;
+             }
+           };
+          @@ -73,4 +77,7 @@ std::unique_ptr<AudioProcessingModule> create_apm(
+               bool high_pass_filter_enabled,
+               bool noise_suppression_enabled);
+           
+          +// Yapfast: only the noise suppressor, from low (0) to very high (3).
+          +std::unique_ptr<AudioProcessingModule> create_noise_suppressor(int level);
+          +
+           }  // namespace livekit_ffi
+          diff --git a/vendor/webrtc-sys/src/apm.cpp b/vendor/webrtc-sys/src/apm.cpp
+          index 0b885c6a1..d4648e42f 100644
+          --- a/vendor/webrtc-sys/src/apm.cpp
+          +++ b/vendor/webrtc-sys/src/apm.cpp
+          @@ -70,4 +70,18 @@ std::unique_ptr<AudioProcessingModule> create_apm(
+             return std::make_unique<AudioProcessingModule>(config);
+           }
+           
+          +std::unique_ptr<AudioProcessingModule> create_noise_suppressor(int level) {
+          +  using Suppression = webrtc::AudioProcessing::Config::NoiseSuppression;
+          +  AudioProcessingConfig config;
+          +  config.echo_canceller_enabled = false;
+          +  config.gain_controller_enabled = false;
+          +  config.high_pass_filter_enabled = false;
+          +  config.noise_suppression_enabled = true;
+          +  config.noise_suppression_level = level <= 0   ? Suppression::kLow
+          +                                   : level == 1 ? Suppression::kModerate
+          +                                   : level == 2 ? Suppression::kHigh
+          +                                                : Suppression::kVeryHigh;
+          +  return std::make_unique<AudioProcessingModule>(config);
+          +}
+          +
+           }  // namespace livekit_ffi
+          diff --git a/vendor/webrtc-sys/src/apm.rs b/vendor/webrtc-sys/src/apm.rs
+          index 6f073f9fa..195a440a3 100644
+          --- a/vendor/webrtc-sys/src/apm.rs
+          +++ b/vendor/webrtc-sys/src/apm.rs
+          @@ -49,6 +49,8 @@ pub mod ffi {
+                       high_pass_filter_enabled: bool,
+                       noise_suppression_enabled: bool,
+                   ) -> UniquePtr<AudioProcessingModule>;
+          +
+          +        fn create_noise_suppressor(level: i32) -> UniquePtr<AudioProcessingModule>;
+               }
+           }
+           
+          FIN_DEL_PARCHE
+          git apply --verbose "$RUNNER_TEMP/yapfast.patch"
+          scripts/set-version "$VERSION"
+          git add --all
+          git -c user.name=mod -c user.email=mod@localhost commit --quiet -m "Yapfast modificado"
+      - name: Instalar Nix
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          github_access_token: ${{ github.token }}
+      - name: Compilar para Windows
+        run: nix develop path:./nix#windows --command scripts/build-windows discord --no-installer
+      - name: Guardar el programa
+        uses: actions/upload-artifact@v7
+        with:
+          name: Yapfast-mod-portable
+          path: target/dist/discord/Yapfast-*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  instalador:
+    needs: compilar
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - name: Descargar Yapfast
+        uses: actions/checkout@v7
+        with:
+          repository: yapfast/yapfast
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Traer el programa compilado
+        uses: actions/download-artifact@v8
+        with:
+          name: Yapfast-mod-portable
+          path: dist
+      - name: Crear el instalador
+        run: python scripts/package-windows.py --installer-from-zip "dist/Yapfast-$env:VERSION-windows-x64.zip" --output installer
+      - name: Instalarlo y comprobar que arranca
+        run: |
+          $setup = (Resolve-Path "installer/Yapfast-$env:VERSION-windows-x64-setup.exe").Path
+          $installDir = Join-Path $env:RUNNER_TEMP yapfast-setup
+          $log = Join-Path $env:RUNNER_TEMP yapfast-setup.log
+          $arguments = '/SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS="" /DIR="{0}" /LOG="{1}"' -f $installDir, $log
+          $install = Start-Process $setup -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
+          if ($install.ExitCode -ne 0) {
+            Get-Content $log -Tail 100
+            exit $install.ExitCode
+          }
+          $program = Join-Path $installDir yapfast.exe
+          exit (Start-Process $program -ArgumentList '--smoke-test' -Wait -PassThru -WindowStyle Hidden).ExitCode
+      - name: Guardar el instalador
+        uses: actions/upload-artifact@v7
+        with:
+          name: Yapfast-mod-instalador
+          path: installer/*-windows-x64-setup.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
